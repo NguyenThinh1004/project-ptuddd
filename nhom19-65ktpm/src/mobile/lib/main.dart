@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/discipline_provider.dart';
 import 'providers/pomodoro_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 import 'views/auth/home_preview_screen.dart';
 import 'views/auth/login_screen.dart';
@@ -27,8 +28,9 @@ Future<void> main() async {
     databaseFactory = databaseFactoryFfiWeb;
   }
 
-  // Khoi tao SQLite khi ung dung bat dau
+  // Khoi tao SQLite va nap JWT da luu (neu co) khi ung dung bat dau
   await DatabaseHelper.instance.database;
+  await ApiService.instance.loadSavedSession();
 
   runApp(
     MultiProvider(

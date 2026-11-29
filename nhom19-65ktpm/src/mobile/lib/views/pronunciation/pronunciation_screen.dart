@@ -2,15 +2,22 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 
+import '../../services/audio_services.dart';
 import '../../services/pronunciation_service.dart';
 
 class PronunciationScreen extends StatefulWidget {
-  const PronunciationScreen({super.key, this.service});
+  const PronunciationScreen({
+    super.key,
+    this.service,
+    this.ttsService,
+    this.sttService,
+  });
 
   final PronunciationService? service;
+  final EnglishTtsService? ttsService;
+  final OnDeviceSttService? sttService;
 
   @override
   State<PronunciationScreen> createState() => _PronunciationScreenState();
@@ -23,14 +30,19 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
 
   late final PronunciationService _service;
   late final bool _ownsService;
+  late final EnglishTtsService _ttsService;
+  late final OnDeviceSttService _sttService;
+
   AudioRecorder? _recorder;
-  FlutterTts? _textToSpeech;
   StreamSubscription<Uint8List>? _audioSubscription;
   Timer? _recordingLimitTimer;
   BytesBuilder _recordedAudio = BytesBuilder(copy: false);
   List<double> _waveform = List<double>.filled(36, 0.04);
   PronunciationResult? _result;
   String? _errorMessage;
+  bool _isNetworkError = false;
+  bool _useOnDeviceStt = false;
+  String _liveSttTranscript = '';
   bool _isStarting = false;
   bool _isRecording = false;
   bool _isAnalyzing = false;
@@ -41,6 +53,8 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
     super.initState();
     _ownsService = widget.service == null;
     _service = widget.service ?? PronunciationService();
+    _ttsService = widget.ttsService ?? FlutterEnglishTtsService();
+    _sttService = widget.sttService ?? DeviceSpeechToTextService();
   }
 
   @override
@@ -54,21 +68,35 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
     if (recorder != null) {
       unawaited(_releaseRecorder(recorder));
     }
-    final textToSpeech = _textToSpeech;
-    if (textToSpeech != null) {
-      unawaited(_stopTextToSpeech(textToSpeech));
-    }
+    unawaited(_sttService.cancel());
+    unawaited(_ttsService.stop());
     if (_ownsService) {
       _service.close();
     }
     super.dispose();
   }
 
+  Future<void> _switchMode(bool onDeviceStt) async {
+    if (_isStarting || _isRecording || _isAnalyzing) return;
+    setState(() {
+      _useOnDeviceStt = onDeviceStt;
+      _errorMessage = null;
+      _isNetworkError = false;
+      _liveSttTranscript = '';
+    });
+  }
+
   Future<void> _startRecording() async {
     if (_isStarting || _isRecording || _isAnalyzing) return;
+    if (_useOnDeviceStt) {
+      await _startOnDeviceStt();
+      return;
+    }
+
     setState(() {
       _isStarting = true;
       _errorMessage = null;
+      _isNetworkError = false;
       _result = null;
       _recordedAudio = BytesBuilder(copy: false);
       _waveform = List<double>.filled(36, 0.04);
@@ -126,6 +154,179 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
     }
   }
 
+  Future<void> _startOnDeviceStt() async {
+    setState(() {
+      _isStarting = true;
+      _errorMessage = null;
+      _isNetworkError = false;
+      _result = null;
+      _liveSttTranscript = '';
+      _waveform = List<double>.filled(36, 0.04);
+    });
+
+    try {
+      final ready = await _sttService.initialize(
+        onStatus: (status) {
+          if (mounted &&
+              (status == 'done' || status == 'notListening') &&
+              _isRecording) {
+            unawaited(_stopOnDeviceStt());
+          }
+        },
+        onError: (message) {
+          if (mounted) {
+            setState(() {
+              _isStarting = false;
+              _isRecording = false;
+              _errorMessage = message;
+            });
+          }
+        },
+      );
+
+      if (!ready) {
+        throw StateError(
+          'Thiết bị chưa hỗ trợ hoặc chưa cấp quyền nhận diện giọng nói On-Device.',
+        );
+      }
+
+      await _sttService.startListening(
+        onResult: (words, isFinal) {
+          if (!mounted) return;
+          setState(() {
+            _liveSttTranscript = words;
+            _waveform = [
+              ..._waveform.skip(1),
+              words.isEmpty ? 0.08 : 0.68,
+            ];
+          });
+          if (isFinal && _isRecording) {
+            unawaited(_stopOnDeviceStt());
+          }
+        },
+      );
+
+      if (!mounted) {
+        await _sttService.cancel();
+        return;
+      }
+      setState(() {
+        _isStarting = false;
+        _isRecording = true;
+      });
+      _recordingLimitTimer = Timer(
+        const Duration(seconds: _maximumRecordingSeconds),
+        _stopOnDeviceStt,
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _isStarting = false;
+          _isRecording = false;
+          _errorMessage = _errorMessageFor(error);
+        });
+      }
+    }
+  }
+
+  Future<void> _stopOnDeviceStt() async {
+    if (!_isRecording || _isAnalyzing) return;
+    _recordingLimitTimer?.cancel();
+    setState(() {
+      _isRecording = false;
+      _isAnalyzing = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await _sttService.stopListening();
+      final spoken = _liveSttTranscript.trim();
+      if (spoken.isEmpty) {
+        throw StateError(
+          'Chưa nghe được giọng nói. Hãy bấm micro và đọc rõ câu mẫu.',
+        );
+      }
+      final offlineResult = _evaluateOnDeviceTranscript(
+        targetText: pronunciationReferenceText,
+        transcript: spoken,
+      );
+      if (mounted) {
+        setState(() {
+          _result = offlineResult;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = _errorMessageFor(error);
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+      }
+    }
+  }
+
+  PronunciationResult _evaluateOnDeviceTranscript({
+    required String targetText,
+    required String transcript,
+  }) {
+    final targetWords = targetText
+        .split(RegExp(r'\s+'))
+        .map((w) => w.replaceAll(RegExp(r"[^a-zA-Z0-9']"), ''))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final spokenSet = transcript
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .map((w) => w.replaceAll(RegExp(r"[^a-zA-Z0-9']"), ''))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    final evaluatedWords = <PronunciationWordResult>[];
+    var totalScore = 0.0;
+    for (var i = 0; i < targetWords.length; i++) {
+      final target = targetWords[i];
+      final targetLower = target.toLowerCase();
+      final exactAtIndex =
+          i < spokenSet.length && spokenSet[i] == targetLower;
+      final presentAnywhere = spokenSet.contains(targetLower);
+      final double wordScore;
+      final PronunciationWordStatus status;
+      if (exactAtIndex) {
+        wordScore = 100.0;
+        status = PronunciationWordStatus.correct;
+      } else if (presentAnywhere) {
+        wordScore = 70.0;
+        status = PronunciationWordStatus.warning;
+      } else {
+        wordScore = 0.0;
+        status = PronunciationWordStatus.error;
+      }
+      totalScore += wordScore;
+      evaluatedWords.add(
+        PronunciationWordResult(
+          word: target,
+          ipa: '',
+          score: wordScore,
+          status: status,
+        ),
+      );
+    }
+
+    final overall =
+        targetWords.isEmpty ? 0.0 : totalScore / targetWords.length;
+    return PronunciationResult(
+      score: overall,
+      targetText: targetText,
+      transcript: transcript,
+      words: evaluatedWords,
+    );
+  }
+
   void _onAudioChunk(Uint8List chunk) {
     _recordedAudio.add(chunk);
     if (chunk.length < 2) return;
@@ -149,12 +350,17 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
   }
 
   Future<void> _stopAndEvaluate() async {
+    if (_useOnDeviceStt) {
+      await _stopOnDeviceStt();
+      return;
+    }
     if (!_isRecording || _isAnalyzing) return;
     _recordingLimitTimer?.cancel();
     setState(() {
       _isRecording = false;
       _isAnalyzing = true;
       _errorMessage = null;
+      _isNetworkError = false;
     });
 
     final recorder = _recorder;
@@ -184,6 +390,8 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
       if (mounted) {
         setState(() {
           _errorMessage = _errorMessageFor(error);
+          _isNetworkError = error is PronunciationApiException &&
+              error.isNetworkError;
         });
       }
     } finally {
@@ -204,16 +412,12 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
 
   Future<void> _playReference() async {
     if (_isSpeaking || _isRecording || _isAnalyzing) return;
-    final textToSpeech = _textToSpeech ??= FlutterTts();
     setState(() {
       _isSpeaking = true;
       _errorMessage = null;
     });
     try {
-      await textToSpeech.setLanguage('en-US');
-      await textToSpeech.setSpeechRate(0.45);
-      await textToSpeech.awaitSpeakCompletion(true);
-      await textToSpeech.speak(pronunciationReferenceText);
+      await _ttsService.speak(pronunciationReferenceText);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -234,14 +438,6 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
       await recorder.dispose();
     } catch (error) {
       debugPrint('Không thể giải phóng micro: $error');
-    }
-  }
-
-  Future<void> _stopTextToSpeech(FlutterTts textToSpeech) async {
-    try {
-      await textToSpeech.stop();
-    } catch (error) {
-      debugPrint('Không thể dừng giọng đọc mẫu: $error');
     }
   }
 
@@ -379,7 +575,9 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
         : _isStarting
             ? 'ĐANG MỞ MICRO'
             : _isRecording
-                ? 'ĐANG GHI ÂM · TỐI ĐA 30 GIÂY'
+                ? (_useOnDeviceStt
+                    ? 'ĐANG NGHE ON-DEVICE'
+                    : 'ĐANG GHI ÂM · TỐI ĐA 30 GIÂY')
                 : 'SẴN SÀNG LUYỆN TẬP';
 
     return _card(
@@ -409,7 +607,31 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              ChoiceChip(
+                label: const Text('Chấm âm vị AI'),
+                avatar: const Icon(Icons.cloud_upload_outlined, size: 16),
+                selected: !_useOnDeviceStt,
+                onSelected: _isRecording || _isAnalyzing
+                    ? null
+                    : (_) => _switchMode(false),
+              ),
+              ChoiceChip(
+                label: const Text('STT On-Device (Offline)'),
+                avatar: const Icon(Icons.smartphone_rounded, size: 16),
+                selected: _useOnDeviceStt,
+                onSelected: _isRecording || _isAnalyzing
+                    ? null
+                    : (_) => _switchMode(true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           Container(
             height: 82,
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -436,6 +658,23 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
               ],
             ),
           ),
+          if (_useOnDeviceStt && _liveSttTranscript.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Nghe được (On-Device): $_liveSttTranscript',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           SizedBox(
             width: 72,
@@ -471,12 +710,16 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
           const SizedBox(height: 10),
           Text(
             _isAnalyzing
-                ? 'AI đang nhận diện và so sánh âm vị...'
+                ? (_useOnDeviceStt
+                    ? 'Đang đối chiếu kết quả trên thiết bị...'
+                    : 'AI đang nhận diện và so sánh âm vị...')
                 : _isRecording
                     ? 'Nhấn nút đỏ để dừng và chấm điểm'
                     : _isStarting
                         ? 'Đang yêu cầu quyền truy cập micro'
-                        : 'Nhấn micro để bắt đầu đọc câu mẫu',
+                        : (_useOnDeviceStt
+                            ? 'Nhấn micro để nhận diện giọng nói trực tiếp trên máy'
+                            : 'Nhấn micro để bắt đầu đọc câu mẫu'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -507,7 +750,9 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
               Expanded(
                 child: _sectionTitle(
                   icon: Icons.auto_awesome_rounded,
-                  title: 'Kết quả phân tích AI',
+                  title: _useOnDeviceStt
+                      ? 'Kết quả STT On-Device'
+                      : 'Kết quả phân tích AI',
                   color: theme.colorScheme.primary,
                 ),
               ),
@@ -645,17 +890,33 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
         color: theme.colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline_rounded, color: theme.colorScheme.error),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              _errorMessage!,
-              style: TextStyle(color: theme.colorScheme.onErrorContainer),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline_rounded, color: theme.colorScheme.error),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  _errorMessage!,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            ],
           ),
+          if (_isNetworkError && !_useOnDeviceStt) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _switchMode(true),
+                icon: const Icon(Icons.smartphone_rounded, size: 18),
+                label: const Text('Dùng STT On-Device (Offline)'),
+              ),
+            ),
+          ],
         ],
       ),
     );

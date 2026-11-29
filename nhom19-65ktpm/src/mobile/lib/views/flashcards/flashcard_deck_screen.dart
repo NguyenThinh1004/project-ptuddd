@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/flashcard_repository.dart';
+import 'ai_flashcards_screen.dart';
 import 'flashcard_quiz_screen.dart';
 import 'flashcard_review_screen.dart';
 
@@ -163,6 +164,22 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          IconButton(
+            tooltip: 'AI Tạo thẻ vào môn này',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AiFlashcardsScreen(
+                    categories: [widget.category],
+                    initialCategory: widget.category,
+                    repository: widget.repository,
+                  ),
+                ),
+              );
+              if (mounted) await _loadCards();
+            },
+            icon: const Icon(Icons.auto_awesome_rounded),
+          ),
           IconButton(
             tooltip: 'Ôn tập thẻ đến hạn',
             onPressed: _cards.isEmpty ? null : _openReview,

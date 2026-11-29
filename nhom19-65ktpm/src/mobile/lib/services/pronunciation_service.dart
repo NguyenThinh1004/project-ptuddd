@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import 'api_service.dart';
 
 const String pronunciationReferenceText =
     'Practice makes perfect every single day.';
@@ -77,23 +81,30 @@ class PronunciationResult {
 }
 
 class PronunciationApiException implements Exception {
-  const PronunciationApiException(this.message);
+  const PronunciationApiException(
+    this.message, {
+    this.isNetworkError = false,
+  });
 
   final String message;
+  final bool isNetworkError;
 
   @override
   String toString() => message;
 }
 
 class PronunciationService {
-  PronunciationService({http.Client? client, Uri? apiBaseUri})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _apiBaseUri = apiBaseUri ?? _defaultApiBaseUri;
+  PronunciationService({
+    http.Client? client,
+    Uri? apiBaseUri,
+    ApiService? apiService,
+  })  : _client = client,
+        _apiBaseUri = apiBaseUri,
+        _apiService = apiService ?? ApiService.instance;
 
-  final http.Client _client;
-  final bool _ownsClient;
-  final Uri _apiBaseUri;
+  final http.Client? _client;
+  final Uri? _apiBaseUri;
+  final ApiService _apiService;
 
   static Uri get _defaultApiBaseUri {
     const configuredUrl = String.fromEnvironment('STUDYMATE_API_BASE_URL');
@@ -112,9 +123,28 @@ class PronunciationService {
     required Uint8List wavAudio,
     required String targetText,
   }) async {
+    // Mặc định dùng ApiService (Dio) thống nhất; giữ nhánh http.Client để tương thích test MockClient.
+    final customClient = _client;
+    if (customClient == null && _apiBaseUri == null) {
+      try {
+        return await _apiService.evaluateSpeech(
+          audioBytes: wavAudio,
+          targetText: targetText,
+        );
+      } on ApiException catch (error) {
+        throw PronunciationApiException(
+          error.message,
+          isNetworkError: error.isNetworkError,
+        );
+      }
+    }
+
+    final client = customClient ?? http.Client();
+    final ownsClient = customClient == null;
+    final baseUri = _apiBaseUri ?? _defaultApiBaseUri;
     final request = http.MultipartRequest(
       'POST',
-      _apiBaseUri.resolve('/api/speech/evaluate'),
+      baseUri.resolve('/api/speech/evaluate'),
     )
       ..fields['target_text'] = targetText
       ..files.add(
@@ -125,11 +155,34 @@ class PronunciationService {
         ),
       );
 
-    final streamedResponse =
-        await _client.send(request).timeout(const Duration(minutes: 2));
-    final body = await streamedResponse.stream
-        .bytesToString()
-        .timeout(const Duration(minutes: 2));
+    final http.StreamedResponse streamedResponse;
+    final String body;
+    try {
+      streamedResponse =
+          await client.send(request).timeout(const Duration(minutes: 2));
+      body = await streamedResponse.stream
+          .bytesToString()
+          .timeout(const Duration(minutes: 2));
+    } on TimeoutException {
+      throw const PronunciationApiException(
+        'Kết nối chấm điểm phát âm bị quá thời gian chờ. Vui lòng kiểm tra mạng và thử lại.',
+        isNetworkError: true,
+      );
+    } on SocketException {
+      throw const PronunciationApiException(
+        'Mất kết nối Internet hoặc không liên lạc được máy chủ AI. Bạn có thể chuyển sang chế độ STT trên thiết bị.',
+        isNetworkError: true,
+      );
+    } on http.ClientException {
+      throw const PronunciationApiException(
+        'Không thể kết nối tới máy chủ chấm điểm phát âm. Vui lòng kiểm tra Wi-Fi/4G hoặc Backend.',
+        isNetworkError: true,
+      );
+    } finally {
+      if (ownsClient) {
+        client.close();
+      }
+    }
 
     final Object? decoded;
     try {
@@ -158,9 +211,7 @@ class PronunciationService {
   }
 
   void close() {
-    if (_ownsClient) {
-      _client.close();
-    }
+    _client?.close();
   }
 }
 
