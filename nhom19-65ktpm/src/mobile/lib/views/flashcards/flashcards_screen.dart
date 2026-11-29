@@ -272,27 +272,37 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  FilledButton.tonalIcon(
-                    onPressed: () => _openDeck(category, initialTabIndex: 1),
-                    icon: const Icon(Icons.folder_copy_outlined, size: 18),
-                    label: const Text('Tài liệu'),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _openDeck(category, initialTabIndex: 1),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.folder_copy_outlined, size: 16),
+                      label: const _SingleLineButtonLabel('Tài liệu'),
+                    ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: category.cardCount == 0
-                        ? null
-                        : () => _openReview(category),
-                    icon: const Icon(Icons.style_rounded, size: 18),
-                    label: const Text('Ôn tập'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: category.cardCount == 0
+                          ? null
+                          : () => _openReview(category),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.style_rounded, size: 16),
+                      label: const _SingleLineButtonLabel('Ôn tập'),
+                    ),
                   ),
-                  FilledButton.icon(
-                    onPressed:
-                        category.cardCount < 4 ? null : () => _openQuiz(category),
-                    icon: const Icon(Icons.quiz_rounded, size: 18),
-                    label: const Text('Làm Quiz'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: category.cardCount < 4
+                          ? null
+                          : () => _openQuiz(category),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.quiz_rounded, size: 16),
+                      label: const _SingleLineButtonLabel('Làm Quiz'),
+                    ),
                   ),
                 ],
               ),
@@ -408,6 +418,30 @@ class _CategoryFormDialogState extends State<_CategoryFormDialog> {
           child: const Text('Lưu'),
         ),
       ],
+    );
+  }
+}
+
+final ButtonStyle _compactCardButtonStyle = FilledButton.styleFrom(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+  minimumSize: const Size(0, 40),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
+
+class _SingleLineButtonLabel extends StatelessWidget {
+  const _SingleLineButtonLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
   }
 }

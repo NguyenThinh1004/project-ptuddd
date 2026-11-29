@@ -922,24 +922,30 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => setState(
-                    () => _isAuthRegisterMode = !_isAuthRegisterMode,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _isAuthRegisterMode = !_isAuthRegisterMode,
+                    ),
+                    child: Text(
+                      _isAuthRegisterMode
+                          ? 'Đã có tài khoản? Đăng nhập'
+                          : 'Chưa có tài khoản? Đăng ký',
+                    ),
                   ),
-                  child: Text(
-                    _isAuthRegisterMode
-                        ? 'Đã có tài khoản? Đăng nhập'
-                        : 'Chưa có tài khoản? Đăng ký',
+                  FilledButton(
+                    onPressed: _submitBackendAuth,
+                    child: Text(_isAuthRegisterMode ? 'Đăng ký' : 'Đăng nhập'),
                   ),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: _submitBackendAuth,
-                  child: Text(_isAuthRegisterMode ? 'Đăng ký' : 'Đăng nhập'),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

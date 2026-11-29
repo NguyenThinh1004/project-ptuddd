@@ -145,11 +145,24 @@ void main() {
 
   testWidgets('tapping Tài liệu opens the subject Documents & AI tab',
       (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     final repository = _FakeFlashcardRepository(cards: []);
     await tester.pumpWidget(
       MaterialApp(home: FlashcardsScreen(repository: repository)),
     );
     await tester.pumpAndSettle();
+
+    final docsCenterY = tester.getCenter(find.text('Tài liệu')).dy;
+    final reviewCenterY = tester.getCenter(find.text('Ôn tập')).dy;
+    final quizCenterY = tester.getCenter(find.text('Làm Quiz')).dy;
+    expect(reviewCenterY, closeTo(docsCenterY, 0.5));
+    expect(quizCenterY, closeTo(docsCenterY, 0.5));
 
     await tester.tap(find.text('Tài liệu'));
     await tester.pumpAndSettle();
