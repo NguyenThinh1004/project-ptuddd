@@ -41,7 +41,7 @@ class _FakePomodoroAlarmPlayer implements PomodoroAlarmPlayer {
 
 void main() {
   group('PomodoroProvider Unit Tests', () {
-    test('Initial state is 25 minutes focus mode', () {
+    test('Initial state is 25 minutes focus mode with zero completed sessions', () {
       final pomodoro = PomodoroProvider();
       expect(pomodoro.currentMode, PomodoroMode.focus);
       expect(pomodoro.remainingSeconds, 25 * 60);
@@ -49,6 +49,8 @@ void main() {
       expect(pomodoro.formattedTime, '25:00');
       expect(pomodoro.isRunning, isFalse);
       expect(pomodoro.isPaused, isFalse);
+      expect(pomodoro.completedSessionsCount, 0);
+      expect(pomodoro.totalFocusMinutesToday, 0);
     });
 
     test('startTimer, pauseTimer, resumeTimer and resetTimer', () async {
@@ -137,8 +139,11 @@ void main() {
       final sessions = await PomodoroDatabaseHelper.instance.getAllSessions();
       expect(sessions.isNotEmpty, isTrue);
 
-      // Kiểm tra DisciplineProvider được cập nhật
-      expect(discipline.todayMinutesLearned, greaterThan(25));
+      // Kiểm tra DisciplineProvider và PomodoroProvider được cập nhật từ 0 lên 25 phút
+      expect(discipline.todayMinutesLearned, 25);
+      expect(discipline.currentStreak, greaterThanOrEqualTo(initialStreak));
+      expect(pomodoro.completedSessionsCount, 1);
+      expect(pomodoro.totalFocusMinutesToday, 25);
       expect(alarmPlayer.playCount, 1);
       pomodoro.dispose();
     });

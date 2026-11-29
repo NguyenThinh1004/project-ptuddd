@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 
+import '../../database/database_helper.dart';
 import '../../services/audio_services.dart';
 import '../../services/pronunciation_service.dart';
 
@@ -38,6 +40,8 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
   Timer? _recordingLimitTimer;
   BytesBuilder _recordedAudio = BytesBuilder(copy: false);
   List<double> _waveform = List<double>.filled(36, 0.04);
+  String _targetText = pronunciationReferenceText;
+  String _targetIpa = pronunciationReferenceIpa;
   PronunciationResult? _result;
   String? _errorMessage;
   bool _isNetworkError = false;
@@ -247,7 +251,7 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
         );
       }
       final offlineResult = _evaluateOnDeviceTranscript(
-        targetText: pronunciationReferenceText,
+        targetText: _targetText,
         transcript: spoken,
       );
       if (mounted) {
@@ -379,7 +383,7 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
 
       final result = await _service.evaluate(
         wavAudio: pcm16ToWav(pcmBytes, sampleRate: _sampleRate),
-        targetText: pronunciationReferenceText,
+        targetText: _targetText,
       );
       if (mounted) {
         setState(() {
@@ -417,7 +421,7 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
       _errorMessage = null;
     });
     try {
-      await _ttsService.speak(pronunciationReferenceText);
+      await _ttsService.speak(_targetText);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -503,20 +507,95 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
     );
   }
 
+  Future<void> _openSentencePicker() async {
+    if (_isRecording || _isAnalyzing) return;
+
+    final presetSentences = <({String text, String ipa})>[
+      (
+        text: pronunciationReferenceText,
+        ipa: pronunciationReferenceIpa,
+      ),
+      (
+        text: 'Discipline helps me reach my goals.',
+        ipa: '/ˈdɪsəplɪn hɛlps miː riːtʃ maɪ ɡoʊlz/',
+      ),
+      (
+        text: 'Reading helps build knowledge every day.',
+        ipa: '/ˈriːdɪŋ hɛlps bɪld ˈnɑːlɪdʒ ˈɛvri deɪ/',
+      ),
+    ];
+
+    List<({String text, String ipa})> flashcardSentences = const [];
+    try {
+      final rows = await DatabaseHelper.instance.getFlashcards();
+      flashcardSentences = rows
+          .map((row) {
+            final example = (row['example'] as String?)?.trim() ?? '';
+            final front = (row['front_text'] as String?)?.trim() ?? '';
+            final ipa = (row['ipa'] as String?)?.trim() ?? '';
+            if (example.isNotEmpty) {
+              return (text: example, ipa: '');
+            }
+            return (text: front, ipa: ipa);
+          })
+          .where((item) => item.text.isNotEmpty)
+          .take(8)
+          .toList(growable: false);
+    } catch (error) {
+      if (error is! MissingPluginException && error is! StateError) {
+        debugPrint('Không thể tải câu từ Flashcards: $error');
+      }
+    }
+
+    if (!mounted) return;
+    final selected = await showModalBottomSheet<({String text, String ipa})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SentencePickerSheet(
+        initialText: _targetText,
+        presetSentences: presetSentences,
+        flashcardSentences: flashcardSentences,
+      ),
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        _targetText = selected.text;
+        _targetIpa = selected.ipa;
+        _result = null;
+        _errorMessage = null;
+        _liveSttTranscript = '';
+      });
+    }
+  }
+
   Widget _buildReferenceCard(ThemeData theme, bool isDark) {
     return _card(
       isDark: isDark,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle(
-            icon: Icons.menu_book_rounded,
-            title: 'Câu mẫu',
-            color: theme.colorScheme.primary,
+          Row(
+            children: [
+              Expanded(
+                child: _sectionTitle(
+                  icon: Icons.menu_book_rounded,
+                  title: 'Câu mẫu',
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isRecording || _isAnalyzing
+                    ? null
+                    : _openSentencePicker,
+                icon: const Icon(Icons.edit_note_rounded, size: 18),
+                label: const Text('Đổi câu'),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
-            pronunciationReferenceText,
+            _targetText,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,
               height: 1.25,
@@ -541,7 +620,9 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    pronunciationReferenceIpa,
+                    _targetIpa.isNotEmpty
+                        ? _targetIpa
+                        : 'IPA chi tiết từng từ sẽ hiển thị sau khi chấm điểm.',
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontFamily: 'serif',
                       fontWeight: FontWeight.w600,
@@ -960,6 +1041,110 @@ class _PronunciationScreenState extends State<PronunciationScreen> {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class _SentencePickerSheet extends StatefulWidget {
+  const _SentencePickerSheet({
+    required this.initialText,
+    required this.presetSentences,
+    required this.flashcardSentences,
+  });
+
+  final String initialText;
+  final List<({String text, String ipa})> presetSentences;
+  final List<({String text, String ipa})> flashcardSentences;
+
+  @override
+  State<_SentencePickerSheet> createState() => _SentencePickerSheetState();
+}
+
+class _SentencePickerSheetState extends State<_SentencePickerSheet> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        18,
+        18,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Chọn hoặc nhập câu luyện phát âm',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Câu tiếng Anh tùy chỉnh',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: () {
+                final text = _controller.text.trim();
+                if (text.isEmpty) return;
+                Navigator.pop(context, (text: text, ipa: ''));
+              },
+              child: const Text('Dùng câu này'),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Câu mẫu gợi ý',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            for (final item in widget.presetSentences)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.text),
+                subtitle: item.ipa.isEmpty ? null : Text(item.ipa),
+                onTap: () => Navigator.pop(context, item),
+              ),
+            if (widget.flashcardSentences.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Từ bộ Flashcards của bạn',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              for (final item in widget.flashcardSentences)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.style_rounded, size: 18),
+                  title: Text(item.text),
+                  subtitle: item.ipa.isEmpty ? null : Text(item.ipa),
+                  onTap: () => Navigator.pop(context, item),
+                ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

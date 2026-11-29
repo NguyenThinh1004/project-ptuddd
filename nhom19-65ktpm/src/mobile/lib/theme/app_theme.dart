@@ -28,20 +28,20 @@ class AppTheme {
 
   /// Giao diện Sáng (Light Theme)
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.light(
+    const colorScheme = ColorScheme.light(
       primary: primaryLight,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFE0E7FF),
-      onPrimaryContainer: const Color(0xFF312E81),
+      primaryContainer: Color(0xFFE0E7FF),
+      onPrimaryContainer: Color(0xFF312E81),
       secondary: secondaryLight,
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFFFEDD5),
-      onSecondaryContainer: const Color(0xFF7C2D12),
+      secondaryContainer: Color(0xFFFFEDD5),
+      onSecondaryContainer: Color(0xFF7C2D12),
       surface: surfaceLight,
-      onSurface: const Color(0xFF0F172A),
+      onSurface: Color(0xFF0F172A),
       error: error,
       onError: Colors.white,
-      outline: const Color(0xFFCBD5E1),
+      outline: Color(0xFFCBD5E1),
     );
 
     return ThemeData(
@@ -59,7 +59,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: cardLight,
         elevation: 2,
-        shadowColor: Colors.black.withOpacity(0.05),
+        shadowColor: Colors.black.withValues(alpha: 0.05),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -137,20 +137,20 @@ class AppTheme {
 
   /// Giao diện Tối (Dark Theme)
   static ThemeData get darkTheme {
-    final colorScheme = ColorScheme.dark(
+    const colorScheme = ColorScheme.dark(
       primary: primaryDark,
-      onPrimary: const Color(0xFF0F172A),
-      primaryContainer: const Color(0xFF312E81),
-      onPrimaryContainer: const Color(0xFFE0E7FF),
+      onPrimary: Color(0xFF0F172A),
+      primaryContainer: Color(0xFF312E81),
+      onPrimaryContainer: Color(0xFFE0E7FF),
       secondary: secondaryDark,
-      onSecondary: const Color(0xFF0F172A),
-      secondaryContainer: const Color(0xFF7C2D12),
-      onSecondaryContainer: const Color(0xFFFFEDD5),
+      onSecondary: Color(0xFF0F172A),
+      secondaryContainer: Color(0xFF7C2D12),
+      onSecondaryContainer: Color(0xFFFFEDD5),
       surface: surfaceDark,
-      onSurface: const Color(0xFFF1F5F9),
+      onSurface: Color(0xFFF1F5F9),
       error: error,
       onError: Colors.white,
-      outline: const Color(0xFF475569),
+      outline: Color(0xFF475569),
     );
 
     return ThemeData(

@@ -14,7 +14,7 @@ def auth_client(tmp_path: Path):
     db_file = tmp_path / "test_auth.db"
     service = AuthService(
         db_path=str(db_file),
-        secret_key="test-jwt-secret-key",
+        secret_key="test-jwt-secret-key-at-least-32-bytes-long",
         algorithm="HS256",
         expire_minutes=60,
     )
@@ -96,10 +96,43 @@ def test_invalid_login_and_jwt_errors(auth_client):
             "email": user.email,
             "exp": int((datetime.now(timezone.utc) - timedelta(minutes=5)).timestamp()),
         },
-        "test-jwt-secret-key",
+        "test-jwt-secret-key-at-least-32-bytes-long",
         algorithm="HS256",
     )
     assert (
         client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired_token}"}).status_code
         == 401
     )
+
+
+def test_supabase_hs256_jwt_verification(tmp_path: Path):
+    supabase_secret = "supabase-jwt-secret-key-at-least-32-bytes-long"
+    service = AuthService(
+        db_path=str(tmp_path / "supa_auth.db"),
+        secret_key="local-jwt-secret-key-at-least-32-bytes-long",
+        supabase_url="https://example.supabase.co",
+        supabase_jwt_secret=supabase_secret,
+        supabase_jwt_audience="authenticated",
+    )
+    app = create_app()
+    app.dependency_overrides[get_auth_service] = lambda: service
+
+    supabase_token = jwt.encode(
+        {
+            "sub": "11111111-2222-3333-4444-555555555555",
+            "aud": "authenticated",
+            "email": "student@supabase.io",
+            "user_metadata": {"full_name": "Supabase Student"},
+            "exp": int((datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp()),
+        },
+        supabase_secret,
+        algorithm="HS256",
+    )
+
+    with TestClient(app) as client:
+        me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {supabase_token}"})
+        assert me.status_code == 200
+        body = me.json()
+        assert body["id"] == "11111111-2222-3333-4444-555555555555"
+        assert body["email"] == "student@supabase.io"
+        assert body["full_name"] == "Supabase Student"

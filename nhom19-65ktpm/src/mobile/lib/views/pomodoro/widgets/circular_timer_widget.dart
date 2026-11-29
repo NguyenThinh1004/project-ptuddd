@@ -15,23 +15,19 @@ class CircularTimerWidget extends StatelessWidget {
 
     // Xác định màu sắc theo chế độ hiện tại
     Color modeColor;
-    Color gradientEndColor;
     IconData modeIcon;
 
     switch (pomodoro.currentMode) {
       case PomodoroMode.focus:
         modeColor = const Color(0xFFEA580C); // Cam lửa
-        gradientEndColor = const Color(0xFFEF4444); // Đỏ nhiệt huyết
         modeIcon = Icons.local_fire_department_rounded;
         break;
       case PomodoroMode.shortBreak:
         modeColor = const Color(0xFF10B981); // Xanh ngọc Emerald
-        gradientEndColor = const Color(0xFF059669);
         modeIcon = Icons.coffee_rounded;
         break;
       case PomodoroMode.longBreak:
         modeColor = const Color(0xFF3B82F6); // Xanh dương tĩnh lặng
-        gradientEndColor = const Color(0xFF2563EB);
         modeIcon = Icons.spa_rounded;
         break;
     }
@@ -52,7 +48,7 @@ class CircularTimerWidget extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: modeColor.withOpacity(isDark ? 0.35 : 0.22),
+                    color: modeColor.withValues(alpha: isDark ? 0.35 : 0.22),
                     blurRadius: 40,
                     spreadRadius: 8,
                   ),
@@ -69,13 +65,13 @@ class CircularTimerWidget extends StatelessWidget {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               border: Border.all(
                 color: isDark
-                    ? const Color(0xFF334155).withOpacity(0.6)
+                    ? const Color(0xFF334155).withValues(alpha: 0.6)
                     : const Color(0xFFE2E8F0),
                 width: 2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.3 : 0.06),
+                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -97,7 +93,7 @@ class CircularTimerWidget extends StatelessWidget {
                   strokeWidth: 14,
                   strokeCap: StrokeCap.round,
                   backgroundColor: isDark
-                      ? const Color(0xFF334155).withOpacity(0.4)
+                      ? const Color(0xFF334155).withValues(alpha: 0.4)
                       : const Color(0xFFF1F5F9),
                   valueColor: AlwaysStoppedAnimation<Color>(modeColor),
                 );
@@ -113,7 +109,7 @@ class CircularTimerWidget extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(
-                  color: modeColor.withOpacity(0.14),
+                  color: modeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(

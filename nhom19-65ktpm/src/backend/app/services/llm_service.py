@@ -36,13 +36,40 @@ class LLMGenerationError(LLMServiceError):
     """Raised when the upstream Gemini API fails or produces unrecoverable output."""
 
 
+class _GeminiFlashcardSchema(BaseModel):
+    """Gemini-safe schema (omits OpenAPI-only 'examples' rejected by google.genai.types.Schema)."""
+
+    front: str = Field(..., description="Concept, term, or vocabulary item.")
+    back: str = Field(..., description="Clear definition or explanation.")
+    ipa: str | None = Field(default=None, description="IPA pronunciation if English vocabulary, else null.")
+
+
+class _GeminiQuizQuestionSchema(BaseModel):
+    """Gemini-safe 4-option MCQ schema."""
+
+    question: str = Field(..., description="Multiple-choice question.")
+    options: list[str] = Field(..., description="Exactly 4 distinct answer strings for A, B, C, D.")
+    correct_option: CorrectLetter = Field(..., description="Correct letter: A, B, C, or D.")
+    correct_index: int = Field(..., description="Zero-based index 0..3 matching correct_option.")
+    explanation: str = Field(..., description="Brief explanation for the correct answer.")
+
+
 class _GeminiPayloadSchema(BaseModel):
-    """Strict schema passed to Gemini structured JSON output."""
+    """Schema passed to Gemini structured JSON output."""
 
     summary: str = Field(..., description="Concise summary of the lesson.")
     key_points: list[str] = Field(..., description="Bullet list of key takeaways.")
-    flashcards: list[FlashcardSchema] = Field(..., description="Generated flashcards.")
-    quiz: list[QuizQuestionSchema] = Field(..., description="Generated 4-option MCQs.")
+    flashcards: list[_GeminiFlashcardSchema] = Field(..., description="Generated flashcards.")
+    quiz: list[_GeminiQuizQuestionSchema] = Field(..., description="Generated 4-option MCQs.")
+
+
+class _StrictPayloadSchema(BaseModel):
+    """Strict output validation schema for Stage 1 JSON parsing."""
+
+    summary: str = Field(..., min_length=1)
+    key_points: list[str] = Field(default_factory=list)
+    flashcards: list[FlashcardSchema] = Field(default_factory=list)
+    quiz: list[QuizQuestionSchema] = Field(default_factory=list)
 
 
 SYSTEM_INSTRUCTION = """You are an expert academic tutor and curriculum designer for StudyMate AI.
@@ -431,7 +458,7 @@ def parse_llm_study_payload(raw_text: str) -> ParsedStudyKit | None:
     try:
         parsed_raw = json.loads(raw_text)
         if isinstance(parsed_raw, dict):
-            validated = _GeminiPayloadSchema.model_validate(parsed_raw)
+            validated = _StrictPayloadSchema.model_validate(parsed_raw)
             return ParsedStudyKit(
                 summary=validated.summary.strip(),
                 key_points=[p.strip() for p in validated.key_points if p.strip()],

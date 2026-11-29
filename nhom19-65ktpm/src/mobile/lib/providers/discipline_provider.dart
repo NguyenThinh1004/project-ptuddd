@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../database/database_helper.dart';
 
 /// Đại diện cho một phiên học tập đã hoàn thành
 class StudySession {
@@ -35,15 +40,15 @@ class DayStudyRecord {
 /// Provider quản lý dữ liệu kỷ luật học tập (Discipline System) của StudyMate AI
 /// Theo dõi chuỗi ngày Streak 🔥, tiến độ mục tiêu ngày, và bản đồ nhiệt Heatmap 30 ngày
 class DisciplineProvider extends ChangeNotifier {
-  // Chuỗi ngày học liên tục (Streak)
-  int _currentStreak = 7;
-  int _longestStreak = 14;
+  // Chuỗi ngày học liên tục (Streak) - mặc định 0 cho tài khoản mới
+  int _currentStreak = 0;
+  int _longestStreak = 0;
 
   // Mục tiêu học tập ngày (phút)
   int _dailyGoalMinutes = 30;
 
-  // Số phút đã học hôm nay (ví dụ: 25/30 phút theo yêu cầu đề bài)
-  int _todayMinutesLearned = 25;
+  // Số phút đã học hôm nay
+  int _todayMinutesLearned = 0;
 
   // Ngày đang được chọn trên dải DateSelectorStrip
   DateTime _selectedDate = DateTime.now();
@@ -57,8 +62,123 @@ class DisciplineProvider extends ChangeNotifier {
   // Danh sách các phiên học gần đây
   final List<StudySession> _sessions = [];
 
-  DisciplineProvider() {
-    _initializeMockData();
+  final DatabaseHelper _database;
+
+  DisciplineProvider({DatabaseHelper? database})
+      : _database = database ?? DatabaseHelper.instance;
+
+  /// Tạo DisciplineProvider có sẵn dữ liệu minh họa dành riêng cho unit/widget test
+  @visibleForTesting
+  factory DisciplineProvider.withDemoDataForTesting({DatabaseHelper? database}) {
+    final provider = DisciplineProvider(database: database);
+    provider._initializeMockData();
+    return provider;
+  }
+
+  /// Đặt lại toàn bộ dữ liệu kỷ luật trong bộ nhớ về 0 (khi đăng xuất hoặc đổi tài khoản)
+  void resetAll() {
+    _currentStreak = 0;
+    _longestStreak = 0;
+    _todayMinutesLearned = 0;
+    _hasIncreasedStreakToday = false;
+    _dailyStudyMinutes.clear();
+    _sessions.clear();
+    notifyListeners();
+  }
+
+  /// Nạp dữ liệu kỷ luật từ SQLite (`daily_habits` & `pomodoro_sessions`).
+  /// Không tự ý gieo dữ liệu mẫu để tài khoản mới luôn bắt đầu từ 0.
+  Future<void> loadFromDatabase() async {
+    try {
+      final rows = await _database.getDailyHabits(limitDays: 60);
+      final pomodoroRows = await _database.getPomodoroSessions();
+
+      _dailyStudyMinutes.clear();
+      _sessions.clear();
+
+      final now = DateTime.now();
+      final todayKey = dateToKey(now);
+      final yesterdayKey = dateToKey(now.subtract(const Duration(days: 1)));
+
+      // Nạp các phiên học tập trung đã hoàn thành trong ngày hôm nay
+      for (final pRow in pomodoroRows) {
+        final mode = (pRow['mode'] as String?) ?? 'focus';
+        final completed = (pRow['is_completed'] as int? ?? 0) == 1;
+        final startRaw = pRow['start_time'] as String?;
+        if (mode != 'focus' || !completed || startRaw == null) continue;
+        final parsed = DateTime.tryParse(startRaw)?.toLocal();
+        if (parsed == null || dateToKey(parsed) != todayKey) continue;
+        final minutes = (pRow['duration'] as int?) ?? 0;
+        final quote = (pRow['quote'] as String?) ?? '';
+        _sessions.add(
+          StudySession(
+            id: 'pomodoro_${pRow['id']}',
+            subject: 'Đồng Hồ Focus Pomodoro',
+            minutes: minutes,
+            timestamp: parsed,
+            note: quote.isNotEmpty
+                ? quote
+                : 'Hoàn thành phiên tập trung sâu $minutes phút',
+          ),
+        );
+      }
+
+      if (rows.isEmpty) {
+        _currentStreak = 0;
+        _longestStreak = 0;
+        _todayMinutesLearned = 0;
+        _hasIncreasedStreakToday = false;
+        notifyListeners();
+        return;
+      }
+
+      var maxStreak = 0;
+      for (final row in rows) {
+        final dateKey = row['study_date'] as String;
+        final minutes = row['study_minutes'] as int;
+        final streak = row['streak_count'] as int;
+        _dailyStudyMinutes[dateKey] = minutes;
+        if (streak > maxStreak) maxStreak = streak;
+      }
+
+      _todayMinutesLearned = _dailyStudyMinutes[todayKey] ?? 0;
+      final todayRow = rows.where((r) => r['study_date'] == todayKey).firstOrNull;
+      final yesterdayRow =
+          rows.where((r) => r['study_date'] == yesterdayKey).firstOrNull;
+
+      if (todayRow != null) {
+        _currentStreak = todayRow['streak_count'] as int;
+        _hasIncreasedStreakToday = (todayRow['is_goal_completed'] as int) == 1;
+      } else if (yesterdayRow != null) {
+        _currentStreak = yesterdayRow['streak_count'] as int;
+        _hasIncreasedStreakToday = false;
+      } else {
+        _currentStreak = 0;
+        _hasIncreasedStreakToday = false;
+      }
+      _longestStreak = maxStreak < _currentStreak ? _currentStreak : maxStreak;
+      notifyListeners();
+    } catch (error) {
+      if (error is! MissingPluginException && error is! StateError) {
+        debugPrint('Không thể nạp daily_habits từ SQLite: $error');
+      }
+    }
+  }
+
+  Future<void> _persistTodayHabit() async {
+    try {
+      final todayKey = dateToKey(DateTime.now());
+      await _database.upsertDailyHabit(
+        studyDate: todayKey,
+        studyMinutes: _todayMinutesLearned,
+        isGoalCompleted: _todayMinutesLearned >= _dailyGoalMinutes,
+        streakCount: _currentStreak,
+      );
+    } catch (error) {
+      if (error is! MissingPluginException && error is! StateError) {
+        debugPrint('Không thể lưu daily_habits vào SQLite: $error');
+      }
+    }
   }
 
   // Getters
@@ -99,8 +219,13 @@ class DisciplineProvider extends ChangeNotifier {
     return '$year-$month-$day';
   }
 
-  /// Khởi tạo dữ liệu giả lập ban đầu cho 30 ngày (để hiển thị Heatmap và Streak chân thực)
+  /// Khởi tạo dữ liệu giả lập phục vụ unit/widget test (không dùng cho người dùng thật)
   void _initializeMockData() {
+    _currentStreak = 7;
+    _longestStreak = 14;
+    _todayMinutesLearned = 25;
+    _hasIncreasedStreakToday = false;
+
     final now = DateTime.now();
     final todayKey = dateToKey(now);
     _dailyStudyMinutes[todayKey] = _todayMinutesLearned;
@@ -263,6 +388,7 @@ class DisciplineProvider extends ChangeNotifier {
 
     // Thông báo cho tất cả widget đang lắng nghe (DisciplineProvider) cập nhật giao diện
     notifyListeners();
+    unawaited(_persistTodayHabit());
   }
 
   /// Đặt lại tiến độ hôm nay (dành cho việc test hoặc reset ngày mới)
@@ -272,5 +398,6 @@ class DisciplineProvider extends ChangeNotifier {
     final now = DateTime.now();
     _dailyStudyMinutes[dateToKey(now)] = 0;
     notifyListeners();
+    unawaited(_persistTodayHabit());
   }
 }

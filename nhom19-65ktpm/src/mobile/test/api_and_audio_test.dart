@@ -11,6 +11,7 @@ import 'package:mobile/providers/auth_provider.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/audio_services.dart';
 import 'package:mobile/services/flashcard_repository.dart';
+import 'package:mobile/services/pomodoro_database_helper.dart';
 import 'package:mobile/services/pronunciation_service.dart';
 import 'package:mobile/services/sm2_service.dart';
 import 'package:mobile/views/flashcards/ai_flashcards_screen.dart';
@@ -388,10 +389,28 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Nghe được (On-Device):'), findsOneWidget);
 
+      await tester.ensureVisible(find.byIcon(Icons.stop_rounded));
       await tester.tap(find.byIcon(Icons.stop_rounded));
       await tester.pumpAndSettle();
       expect(find.text('100%'), findsOneWidget);
       expect(find.text('Kết quả STT On-Device'), findsOneWidget);
+
+      // Verify custom sentence picker updates the active practice sentence
+      await tester.ensureVisible(find.text('Đổi câu'));
+      await tester.tap(find.text('Đổi câu'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Knowledge is power',
+      );
+      await tester.tap(find.text('Dùng câu này'));
+      await tester.pumpAndSettle();
+      expect(find.text('Knowledge is power'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Nghe giọng đọc mẫu'));
+      await tester.tap(find.text('Nghe giọng đọc mẫu'));
+      await tester.pump();
+      expect(tts.spokenTexts.last, 'Knowledge is power');
     });
 
     testWidgets('AiFlashcardsScreen generates flashcards & quiz and saves to repo',
@@ -463,6 +482,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.savedCards, hasLength(1));
       expect(repo.savedCards.single.front, 'Pomodoro');
+    });
+
+    test('PomodoroRecord maps cleanly to DatabaseHelper v4 pomodoro_sessions schema',
+        () {
+      final now = DateTime(2026, 11, 29, 23, 30);
+      final record = PomodoroRecord(
+        id: 10,
+        mode: 'focus',
+        durationMinutes: 25,
+        completedAt: now,
+        quote: 'Stay focused',
+      );
+      final map = record.toMap();
+      expect(map['mode'], 'focus');
+      expect(map['duration'], 25);
+      expect(map['start_time'], now.toIso8601String());
+      expect(map['quote'], 'Stay focused');
+      expect(map['is_completed'], 1);
+
+      final restored = PomodoroRecord.fromMap(map);
+      expect(restored.id, 10);
+      expect(restored.mode, 'focus');
+      expect(restored.durationMinutes, 25);
+      expect(restored.quote, 'Stay focused');
     });
   });
 }

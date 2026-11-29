@@ -7,11 +7,12 @@ Backend **Python 3.12 + FastAPI** của hệ thống **StudyMate AI**, cung cấ
 
 ## Các Endpoint chính
 
-### Xác thực JWT
+### Xác thực JWT (Hỗ trợ cả Local JWT lẫn Supabase Auth JWT)
 - `POST /api/auth/register` — Đăng ký tài khoản mới và nhận JWT Bearer token.
 - `POST /api/auth/login` — Đăng nhập bằng JSON (`email`, `password`).
 - `POST /api/auth/token` — Đăng nhập theo chuẩn OAuth2 form (hỗ trợ nút **Authorize** trên Swagger `/docs`).
 - `GET /api/auth/me` — Lấy thông tin tài khoản từ Bearer token.
+- Khi cấu hình `SUPABASE_URL` / `SUPABASE_JWT_SECRET` trong `.env`, backend tự động xác thực cả token JWT do **Supabase Auth** cấp (`HS256` hoặc JWKS `RS256`/`ES256`).
 
 ### AI Tóm tắt & Sinh Flashcards/Quiz (Yêu cầu Bearer JWT)
 - `POST /api/ai/generate-flashcards` — Nhận `multipart/form-data` gồm `text` và/hoặc `file` (`.txt`, `.md`, `.pdf`, `.docx`), tùy chọn `num_flashcards`, `num_quiz`, `language`. Trả về `summary`, `key_points`, `flashcards`, `quiz` (4 phương án A/B/C/D, `correct_option`, `correct_index`, `explanation`).
@@ -45,4 +46,11 @@ Mở Swagger UI tại: `http://localhost:8000/docs` (bấm **Authorize** sau khi
 ```powershell
 cd nhom19-65ktpm/src/backend
 .venv\Scripts\pytest.exe -v
+```
+
+## Đóng gói Docker (Deploy Cloud)
+
+```bash
+docker build -t studymate-ai-backend .
+docker run -p 8000:8000 --env-file .env studymate-ai-backend
 ```

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../dashboard/dashboard_screen.dart';
-import 'home_preview_screen.dart';
 import 'register_screen.dart';
 import 'theme_toggle_button.dart';
 
@@ -23,12 +22,75 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _hasNavigated = false;
+  AuthProvider? _listeningAuthProvider;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (_listeningAuthProvider != authProvider) {
+      _listeningAuthProvider?.removeListener(_onAuthChanged);
+      _listeningAuthProvider = authProvider;
+      _listeningAuthProvider?.addListener(_onAuthChanged);
+    }
+  }
+
+  void _onAuthChanged() {
+    if (!mounted || _hasNavigated) return;
+    final authProvider = _listeningAuthProvider;
+    if (authProvider != null &&
+        authProvider.isAuthenticated &&
+        !authProvider.isLoading) {
+      _navigateToDashboard(authProvider.currentUser?.email ?? '');
+    }
+  }
+
+  void _navigateToDashboard(String email) {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          email.isNotEmpty
+              ? 'Đăng nhập thành công! Chào mừng $email'
+              : 'Đăng nhập thành công!',
+        ),
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => const DashboardScreen(),
+      ),
+    );
+  }
 
   @override
   void dispose() {
+    _listeningAuthProvider?.removeListener(_onAuthChanged);
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signInWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final launched = await authProvider.loginWithGoogle();
+    if (!mounted) return;
+    if (!launched) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            authProvider.errorMessage ?? 'Không thể đăng nhập bằng Google',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   void _submitLogin() async {
@@ -48,22 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Đăng nhập thành công! Chào mừng ${_emailController.text.trim()}',
-          ),
-          backgroundColor: const Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-
-      // Chuyển thẳng sang màn hình Dashboard cá nhân
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => const DashboardScreen(),
-        ),
-      );
+      _navigateToDashboard(_emailController.text.trim());
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -160,9 +207,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Hàng điều khiển trên cùng (Nút đổi theme)
-                        Row(
+                        const Row(
                           mainAxisAlignment: MainAxisAlignment.end,
-                          children: const [
+                          children: [
                             ThemeToggleButton(),
                           ],
                         ),
@@ -185,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: colorScheme.primary.withOpacity(0.3),
+                                      color: colorScheme.primary.withValues(alpha: 0.3),
                                       blurRadius: 18,
                                       offset: const Offset(0, 6),
                                     ),
@@ -364,39 +411,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // Các nút Social Auth (Google, GitHub)
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
-                                label: const Text('Google'),
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Tính năng Google Sign-In đang kết nối API'),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.code_rounded, size: 20),
-                                label: const Text('GitHub'),
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Tính năng GitHub OAuth đang kết nối API'),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
+                        // Nút Social Auth (Google)
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+                            label: const Text('Đăng nhập với Google'),
+                            onPressed: authProvider.isLoading
+                                ? null
+                                : _signInWithGoogle,
+                          ),
                         ),
 
                         const Spacer(),

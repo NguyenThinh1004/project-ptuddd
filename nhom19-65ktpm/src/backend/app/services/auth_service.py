@@ -5,9 +5,11 @@ import hmac
 from pathlib import Path
 import secrets
 import sqlite3
+from typing import Any
 import uuid
 
 import jwt
+from jwt import PyJWKClient
 
 from app.config import get_settings
 from app.schemas.auth import TokenResponse, UserPublic
@@ -45,7 +47,10 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 
 
 class AuthService:
-    """SQLite-backed user management and HS256 JWT authentication service."""
+    """
+    SQLite-backed user management and dual JWT verification service:
+    supports both local HS256 JWT tokens and Supabase Auth JWT tokens (HS256 or JWKS RS256/ES256).
+    """
 
     def __init__(
         self,
@@ -53,11 +58,18 @@ class AuthService:
         secret_key: str,
         algorithm: str = "HS256",
         expire_minutes: int = 1440,
+        supabase_url: str = "",
+        supabase_jwt_secret: str = "",
+        supabase_jwt_audience: str = "authenticated",
     ) -> None:
         self.db_path = db_path
         self.secret_key = secret_key
         self.algorithm = algorithm
         self.expire_minutes = expire_minutes
+        self.supabase_url = supabase_url.strip().rstrip("/")
+        self.supabase_jwt_secret = supabase_jwt_secret.strip()
+        self.supabase_jwt_audience = supabase_jwt_audience.strip() or "authenticated"
+        self._jwks_client: PyJWKClient | None = None
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -81,6 +93,12 @@ class AuthService:
                 """
             )
             conn.commit()
+
+    def _get_jwks_client(self) -> PyJWKClient:
+        if self._jwks_client is None:
+            jwks_url = f"{self.supabase_url}/auth/v1/.well-known/jwks.json"
+            self._jwks_client = PyJWKClient(jwks_url)
+        return self._jwks_client
 
     def register_user(self, full_name: str, email: str, password: str) -> UserPublic:
         normalized_email = email.strip().lower()
@@ -159,7 +177,79 @@ class AuthService:
             user=user,
         )
 
+    def _user_from_supabase_claims(self, payload: dict[str, Any]) -> UserPublic:
+        user_id = str(payload.get("sub") or "").strip()
+        if not user_id:
+            raise InvalidCredentialsError("Token Supabase thiếu định danh người dùng.")
+        email = str(payload.get("email") or "").strip().lower()
+        metadata = payload.get("user_metadata")
+        full_name = ""
+        if isinstance(metadata, dict):
+            full_name = str(metadata.get("full_name") or metadata.get("name") or "").strip()
+        if not full_name:
+            full_name = email.split("@")[0] if "@" in email else "StudyMate User"
+        created_at = datetime.now(timezone.utc).isoformat()
+        return UserPublic(
+            id=user_id,
+            full_name=full_name,
+            email=email or f"{user_id}@supabase.local",
+            created_at=created_at,
+        )
+
+    def _verify_supabase_token(self, token: str, alg: str) -> UserPublic | None:
+        if alg in {"RS256", "ES256"} and self.supabase_url:
+            try:
+                signing_key = self._get_jwks_client().get_signing_key_from_jwt(token)
+                payload = jwt.decode(
+                    token,
+                    signing_key.key,
+                    algorithms=[alg],
+                    audience=self.supabase_jwt_audience,
+                )
+                return self._user_from_supabase_claims(payload)
+            except jwt.ExpiredSignatureError as exc:
+                raise InvalidCredentialsError("Token Supabase JWT đã hết hạn.") from exc
+            except jwt.InvalidTokenError as exc:
+                raise InvalidCredentialsError("Token Supabase JWT không hợp lệ.") from exc
+
+        if alg == "HS256" and self.supabase_jwt_secret:
+            try:
+                payload = jwt.decode(
+                    token,
+                    self.supabase_jwt_secret,
+                    algorithms=["HS256"],
+                    audience=self.supabase_jwt_audience,
+                )
+                return self._user_from_supabase_claims(payload)
+            except jwt.ExpiredSignatureError as exc:
+                raise InvalidCredentialsError("Token Supabase JWT đã hết hạn.") from exc
+            except jwt.InvalidTokenError:
+                return None
+
+        return None
+
     def verify_token(self, token: str) -> UserPublic:
+        try:
+            header = jwt.get_unverified_header(token)
+        except jwt.InvalidTokenError as exc:
+            raise InvalidCredentialsError("Token JWT không hợp lệ.") from exc
+
+        alg = str(header.get("alg") or self.algorithm)
+
+        # 1. Try asymmetric Supabase JWKS tokens first if applicable
+        if alg in {"RS256", "ES256"}:
+            supabase_user = self._verify_supabase_token(token, alg)
+            if supabase_user is not None:
+                return supabase_user
+            raise InvalidCredentialsError("Token JWT không được hỗ trợ hoặc thiếu SUPABASE_URL.")
+
+        # 2. Try Supabase HS256 secret (when configured) if signature matches Supabase JWT
+        if self.supabase_jwt_secret:
+            supabase_user = self._verify_supabase_token(token, alg)
+            if supabase_user is not None:
+                return supabase_user
+
+        # 3. Verify local backend HS256 JWT
         try:
             payload = jwt.decode(token, self.secret_key, algorithms=[self.algorithm])
         except jwt.ExpiredSignatureError as exc:
@@ -185,4 +275,7 @@ def get_auth_service() -> AuthService:
         secret_key=settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,
         expire_minutes=settings.jwt_expire_minutes,
+        supabase_url=settings.supabase_url,
+        supabase_jwt_secret=settings.supabase_jwt_secret,
+        supabase_jwt_audience=settings.supabase_jwt_audience,
     )

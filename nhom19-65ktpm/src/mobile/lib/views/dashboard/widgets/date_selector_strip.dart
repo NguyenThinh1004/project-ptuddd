@@ -43,7 +43,7 @@ class DateSelectorStrip extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -81,7 +81,7 @@ class DateSelectorStrip extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: colorScheme.primary.withOpacity(0.12),
+                      color: colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -151,16 +151,16 @@ class DateSelectorStrip extends StatelessWidget {
                         color: isSelected
                             ? colorScheme.primary
                             : (isToday
-                                ? colorScheme.primary.withOpacity(0.4)
+                                ? colorScheme.primary.withValues(alpha: 0.4)
                                 : (isDark
-                                    ? const Color(0xFF334155).withOpacity(0.6)
+                                    ? const Color(0xFF334155).withValues(alpha: 0.6)
                                     : const Color(0xFFE2E8F0))),
                         width: isSelected || isToday ? 1.5 : 1.0,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: colorScheme.primary.withOpacity(0.35),
+                                color: colorScheme.primary.withValues(alpha: 0.35),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -177,7 +177,7 @@ class DateSelectorStrip extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                             color: isSelected
-                                ? Colors.white.withOpacity(0.9)
+                                ? Colors.white.withValues(alpha: 0.9)
                                 : (isDark
                                     ? const Color(0xFF94A3B8)
                                     : const Color(0xFF64748B)),
@@ -231,7 +231,7 @@ class DateSelectorStrip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF0F172A).withOpacity(0.6)
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.6)
                   : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
             ),

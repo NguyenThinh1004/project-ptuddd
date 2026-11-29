@@ -77,14 +77,14 @@ class TimerControls extends StatelessWidget {
                   gradient: LinearGradient(
                     colors: [
                       activeColor,
-                      activeColor.withOpacity(0.85),
+                      activeColor.withValues(alpha: 0.85),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: activeColor.withOpacity(0.4),
+                      color: activeColor.withValues(alpha: 0.4),
                       blurRadius: 20,
                       spreadRadius: 2,
                       offset: const Offset(0, 6),

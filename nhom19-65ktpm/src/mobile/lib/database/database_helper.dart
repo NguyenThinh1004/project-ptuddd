@@ -13,7 +13,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper._();
 
-  static const int _databaseVersion = 3;
+  static const int _databaseVersion = 5;
   static const String _databaseName = 'studymate.db';
 
   Database? _database;
@@ -57,7 +57,11 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         color TEXT NOT NULL,
-        icon TEXT NOT NULL
+        icon TEXT NOT NULL,
+        remote_id TEXT,
+        updated_at TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -77,6 +81,10 @@ class DatabaseHelper {
         ease_factor REAL NOT NULL DEFAULT 2.5,
         interval INTEGER NOT NULL DEFAULT 0,
         next_review_date TEXT NOT NULL,
+        remote_id TEXT,
+        updated_at TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (subject_id)
           REFERENCES subjects(id)
           ON DELETE CASCADE
@@ -89,9 +97,14 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE pomodoro_sessions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mode TEXT NOT NULL DEFAULT 'focus',
         start_time TEXT NOT NULL,
         duration INTEGER NOT NULL,
-        is_completed INTEGER NOT NULL DEFAULT 0
+        quote TEXT NOT NULL DEFAULT '',
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        remote_id TEXT,
+        updated_at TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -104,7 +117,10 @@ class DatabaseHelper {
         study_date TEXT NOT NULL UNIQUE,
         study_minutes INTEGER NOT NULL DEFAULT 0,
         is_goal_completed INTEGER NOT NULL DEFAULT 0,
-        streak_count INTEGER NOT NULL DEFAULT 0
+        streak_count INTEGER NOT NULL DEFAULT 0,
+        remote_id TEXT,
+        updated_at TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -147,6 +163,35 @@ class DatabaseHelper {
     if (oldVersion < 3 && newVersion >= 3) {
       await db.execute('ALTER TABLE flashcards ADD COLUMN ipa TEXT');
       await db.execute('ALTER TABLE flashcards ADD COLUMN example TEXT');
+    }
+
+    if (oldVersion < 4 && newVersion >= 4) {
+      await db.execute(
+        "ALTER TABLE pomodoro_sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'focus'",
+      );
+      await db.execute(
+        "ALTER TABLE pomodoro_sessions ADD COLUMN quote TEXT NOT NULL DEFAULT ''",
+      );
+    }
+
+    if (oldVersion < 5 && newVersion >= 5) {
+      for (final table in ['subjects', 'flashcards']) {
+        await db.execute('ALTER TABLE $table ADD COLUMN remote_id TEXT');
+        await db.execute('ALTER TABLE $table ADD COLUMN updated_at TEXT');
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN is_synced INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+      for (final table in ['pomodoro_sessions', 'daily_habits']) {
+        await db.execute('ALTER TABLE $table ADD COLUMN remote_id TEXT');
+        await db.execute('ALTER TABLE $table ADD COLUMN updated_at TEXT');
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN is_synced INTEGER NOT NULL DEFAULT 0',
+        );
+      }
     }
   }
 
@@ -228,6 +273,7 @@ class DatabaseHelper {
 
     return db.query(
       'subjects',
+      where: 'is_deleted = 0',
       orderBy: 'id ASC',
     );
   }
@@ -237,7 +283,10 @@ class DatabaseHelper {
     return db.rawQuery('''
       SELECT subjects.*, COUNT(flashcards.id) AS card_count
       FROM subjects
-      LEFT JOIN flashcards ON flashcards.subject_id = subjects.id
+      LEFT JOIN flashcards
+        ON flashcards.subject_id = subjects.id
+        AND flashcards.is_deleted = 0
+      WHERE subjects.is_deleted = 0
       GROUP BY subjects.id
       ORDER BY subjects.id ASC
     ''');
@@ -252,6 +301,7 @@ class DatabaseHelper {
 
     return db.query(
       'flashcards',
+      where: 'is_deleted = 0',
       orderBy: 'id ASC',
     );
   }
@@ -262,7 +312,7 @@ class DatabaseHelper {
     final db = await database;
     return db.query(
       'flashcards',
-      where: 'subject_id = ?',
+      where: 'subject_id = ? AND is_deleted = 0',
       whereArgs: [subjectId],
       orderBy: 'id ASC',
     );
@@ -279,6 +329,9 @@ class DatabaseHelper {
       'name': cleanedName,
       'color': '#4F46E5',
       'icon': 'auto_stories',
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'is_synced': 0,
+      'is_deleted': 0,
     });
   }
 
@@ -294,8 +347,12 @@ class DatabaseHelper {
     final db = await database;
     final updatedRows = await db.update(
       'subjects',
-      {'name': cleanedName},
-      where: 'id = ?',
+      {
+        'name': cleanedName,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_synced': 0,
+      },
+      where: 'id = ? AND is_deleted = 0',
       whereArgs: [subjectId],
     );
     if (updatedRows == 0) {
@@ -305,11 +362,37 @@ class DatabaseHelper {
 
   Future<void> deleteSubject(int subjectId) async {
     final db = await database;
-    await db.delete(
+    final rows = await db.query(
       'subjects',
+      columns: ['remote_id'],
       where: 'id = ?',
       whereArgs: [subjectId],
+      limit: 1,
     );
+    if (rows.isEmpty) return;
+
+    final hasRemote = rows.first['remote_id'] != null;
+    if (hasRemote) {
+      final now = DateTime.now().toUtc().toIso8601String();
+      await db.update(
+        'subjects',
+        {'is_deleted': 1, 'is_synced': 0, 'updated_at': now},
+        where: 'id = ?',
+        whereArgs: [subjectId],
+      );
+      await db.update(
+        'flashcards',
+        {'is_deleted': 1, 'is_synced': 0, 'updated_at': now},
+        where: 'subject_id = ?',
+        whereArgs: [subjectId],
+      );
+    } else {
+      await db.delete(
+        'subjects',
+        where: 'id = ?',
+        whereArgs: [subjectId],
+      );
+    }
   }
 
   Future<int> insertFlashcard({
@@ -337,6 +420,9 @@ class DatabaseHelper {
       'ipa': ipa?.trim().isEmpty == true ? null : ipa?.trim(),
       'example': example?.trim().isEmpty == true ? null : example?.trim(),
       'next_review_date': dueDate,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'is_synced': 0,
+      'is_deleted': 0,
     });
   }
 
@@ -361,8 +447,10 @@ class DatabaseHelper {
         'back_text': cleanedBack,
         'ipa': ipa?.trim().isEmpty == true ? null : ipa?.trim(),
         'example': example?.trim().isEmpty == true ? null : example?.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_synced': 0,
       },
-      where: 'id = ?',
+      where: 'id = ? AND is_deleted = 0',
       whereArgs: [flashcardId],
     );
     if (updatedRows == 0) {
@@ -372,11 +460,33 @@ class DatabaseHelper {
 
   Future<void> deleteFlashcard(int flashcardId) async {
     final db = await database;
-    await db.delete(
+    final rows = await db.query(
       'flashcards',
+      columns: ['remote_id'],
       where: 'id = ?',
       whereArgs: [flashcardId],
+      limit: 1,
     );
+    if (rows.isEmpty) return;
+
+    if (rows.first['remote_id'] != null) {
+      await db.update(
+        'flashcards',
+        {
+          'is_deleted': 1,
+          'is_synced': 0,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [flashcardId],
+      );
+    } else {
+      await db.delete(
+        'flashcards',
+        where: 'id = ?',
+        whereArgs: [flashcardId],
+      );
+    }
   }
 
   // ==========================================
@@ -396,7 +506,7 @@ class DatabaseHelper {
     // Lay cac the co ngay on <= hom nay
     return db.query(
       'flashcards',
-      where: 'next_review_date <= ?',
+      where: 'next_review_date <= ? AND is_deleted = 0',
       whereArgs: [today],
       orderBy: 'next_review_date ASC, id ASC',
     );
@@ -471,6 +581,8 @@ class DatabaseHelper {
           'ease_factor': result.easeFactor,
           'interval': result.nextInterval,
           'next_review_date': nextReviewDate,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'is_synced': 0,
         },
         where: 'id = ?',
         whereArgs: [flashcardId],
@@ -483,8 +595,351 @@ class DatabaseHelper {
   }
 
   // ==========================================
-  // 10. DONG DATABASE
+  // 10. POMODORO SESSIONS & DAILY HABITS
   // ==========================================
+
+  Future<int> insertPomodoroSession({
+    required String mode,
+    required int durationMinutes,
+    required DateTime startTime,
+    String quote = '',
+    bool isCompleted = true,
+  }) async {
+    final db = await database;
+    return db.insert('pomodoro_sessions', {
+      'mode': mode,
+      'start_time': startTime.toIso8601String(),
+      'duration': durationMinutes,
+      'quote': quote,
+      'is_completed': isCompleted ? 1 : 0,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'is_synced': 0,
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getPomodoroSessions() async {
+    final db = await database;
+    return db.query(
+      'pomodoro_sessions',
+      orderBy: 'id DESC',
+    );
+  }
+
+  Future<void> upsertDailyHabit({
+    required String studyDate,
+    required int studyMinutes,
+    required bool isGoalCompleted,
+    required int streakCount,
+  }) async {
+    final db = await database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final updated = await db.update(
+      'daily_habits',
+      {
+        'study_minutes': studyMinutes,
+        'is_goal_completed': isGoalCompleted ? 1 : 0,
+        'streak_count': streakCount,
+        'updated_at': now,
+        'is_synced': 0,
+      },
+      where: 'study_date = ?',
+      whereArgs: [studyDate],
+    );
+    if (updated == 0) {
+      await db.insert('daily_habits', {
+        'study_date': studyDate,
+        'study_minutes': studyMinutes,
+        'is_goal_completed': isGoalCompleted ? 1 : 0,
+        'streak_count': streakCount,
+        'updated_at': now,
+        'is_synced': 0,
+      });
+    }
+  }
+
+  Future<List<Map<String, Object?>>> getDailyHabits({int limitDays = 60}) async {
+    final db = await database;
+    return db.query(
+      'daily_habits',
+      orderBy: 'study_date DESC',
+      limit: limitDays,
+    );
+  }
+
+  // ==========================================
+  // 11. CLOUD SYNC HELPERS (SUPABASE)
+  // ==========================================
+
+  Future<List<Map<String, Object?>>> getUnsyncedRows(String table) async {
+    final db = await database;
+    return db.query(table, where: 'is_synced = 0', orderBy: 'id ASC');
+  }
+
+  Future<void> markRowSynced({
+    required String table,
+    required int localId,
+    required String remoteId,
+    required String updatedAt,
+  }) async {
+    final db = await database;
+    await db.update(
+      table,
+      {
+        'remote_id': remoteId,
+        'updated_at': updatedAt,
+        'is_synced': 1,
+      },
+      where: 'id = ?',
+      whereArgs: [localId],
+    );
+  }
+
+  Future<void> purgeLocalRow(String table, int localId) async {
+    final db = await database;
+    await db.delete(table, where: 'id = ?', whereArgs: [localId]);
+  }
+
+  Future<String?> getSubjectRemoteId(int localSubjectId) async {
+    final db = await database;
+    final rows = await db.query(
+      'subjects',
+      columns: ['remote_id'],
+      where: 'id = ?',
+      whereArgs: [localSubjectId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['remote_id'] as String?;
+  }
+
+  Future<int?> getLocalSubjectIdByRemoteId(String remoteId) async {
+    final db = await database;
+    final rows = await db.query(
+      'subjects',
+      columns: ['id'],
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['id'] as int;
+  }
+
+  Future<int?> upsertSubjectFromRemote(Map<String, dynamic> remote) async {
+    final db = await database;
+    final remoteId = remote['id'] as String;
+    final deletedAt = remote['deleted_at'] as String?;
+    final remoteUpdated = (remote['updated_at'] as String?) ??
+        DateTime.now().toUtc().toIso8601String();
+
+    final existing = await db.query(
+      'subjects',
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+
+    if (deletedAt != null) {
+      if (existing.isNotEmpty) {
+        await db.delete('subjects', where: 'id = ?', whereArgs: [existing.first['id']]);
+      }
+      return null;
+    }
+
+    if (existing.isEmpty) {
+      return db.insert('subjects', {
+        'name': (remote['name'] as String?) ?? 'Môn học',
+        'color': (remote['color'] as String?) ?? '#4F46E5',
+        'icon': (remote['icon'] as String?) ?? 'auto_stories',
+        'remote_id': remoteId,
+        'updated_at': remoteUpdated,
+        'is_synced': 1,
+        'is_deleted': 0,
+      });
+    }
+
+    final local = existing.first;
+    final localUpdated = local['updated_at'] as String?;
+    if (localUpdated != null && localUpdated.compareTo(remoteUpdated) > 0) {
+      return local['id'] as int;
+    }
+
+    final localId = local['id'] as int;
+    await db.update(
+      'subjects',
+      {
+        'name': (remote['name'] as String?) ?? local['name'],
+        'color': (remote['color'] as String?) ?? local['color'],
+        'icon': (remote['icon'] as String?) ?? local['icon'],
+        'updated_at': remoteUpdated,
+        'is_synced': 1,
+        'is_deleted': 0,
+      },
+      where: 'id = ?',
+      whereArgs: [localId],
+    );
+    return localId;
+  }
+
+  Future<void> upsertFlashcardFromRemote(Map<String, dynamic> remote) async {
+    final db = await database;
+    final remoteId = remote['id'] as String;
+    final deletedAt = remote['deleted_at'] as String?;
+    final remoteUpdated = (remote['updated_at'] as String?) ??
+        DateTime.now().toUtc().toIso8601String();
+
+    final existing = await db.query(
+      'flashcards',
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+
+    if (deletedAt != null) {
+      if (existing.isNotEmpty) {
+        await db.delete('flashcards', where: 'id = ?', whereArgs: [existing.first['id']]);
+      }
+      return;
+    }
+
+    final subjectRemoteId = remote['subject_id'] as String?;
+    if (subjectRemoteId == null) return;
+    final localSubjectId = await getLocalSubjectIdByRemoteId(subjectRemoteId);
+    if (localSubjectId == null) return;
+
+    final values = <String, Object?>{
+      'subject_id': localSubjectId,
+      'front_text': (remote['front_text'] as String?) ?? '',
+      'back_text': (remote['back_text'] as String?) ?? '',
+      'ipa': remote['ipa'] as String?,
+      'example': remote['example'] as String?,
+      'repetition_level': (remote['repetition_level'] as num?)?.toInt() ?? 0,
+      'repetitions': (remote['repetitions'] as num?)?.toInt() ?? 0,
+      'ease_factor': (remote['ease_factor'] as num?)?.toDouble() ?? 2.5,
+      'interval': (remote['interval'] as num?)?.toInt() ?? 0,
+      'next_review_date': ((remote['next_review_date'] as String?) ??
+              DateTime.now().toIso8601String())
+          .substring(0, 10),
+      'remote_id': remoteId,
+      'updated_at': remoteUpdated,
+      'is_synced': 1,
+      'is_deleted': 0,
+    };
+
+    if (existing.isEmpty) {
+      await db.insert('flashcards', values);
+      return;
+    }
+
+    final local = existing.first;
+    final localUpdated = local['updated_at'] as String?;
+    if (localUpdated != null && localUpdated.compareTo(remoteUpdated) > 0) {
+      return;
+    }
+    await db.update(
+      'flashcards',
+      values,
+      where: 'id = ?',
+      whereArgs: [local['id']],
+    );
+  }
+
+  Future<void> upsertPomodoroFromRemote(Map<String, dynamic> remote) async {
+    final db = await database;
+    final remoteId = remote['id'] as String;
+    final existing = await db.query(
+      'pomodoro_sessions',
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return;
+
+    await db.insert('pomodoro_sessions', {
+      'mode': (remote['mode'] as String?) ?? 'focus',
+      'start_time': (remote['start_time'] as String?) ??
+          DateTime.now().toUtc().toIso8601String(),
+      'duration': (remote['duration'] as num?)?.toInt() ?? 25,
+      'quote': (remote['quote'] as String?) ?? '',
+      'is_completed': (remote['is_completed'] == true || remote['is_completed'] == 1)
+          ? 1
+          : 0,
+      'remote_id': remoteId,
+      'updated_at': (remote['updated_at'] as String?) ??
+          DateTime.now().toUtc().toIso8601String(),
+      'is_synced': 1,
+    });
+  }
+
+  Future<void> upsertDailyHabitFromRemote(Map<String, dynamic> remote) async {
+    final db = await database;
+    final studyDate = ((remote['study_date'] as String?) ?? '').substring(0, 10);
+    if (studyDate.isEmpty) return;
+
+    final remoteId = remote['id'] as String?;
+    final remoteUpdated = (remote['updated_at'] as String?) ??
+        DateTime.now().toUtc().toIso8601String();
+    final remoteMinutes = (remote['study_minutes'] as num?)?.toInt() ?? 0;
+    final remoteStreak = (remote['streak_count'] as num?)?.toInt() ?? 0;
+    final remoteCompleted =
+        (remote['is_goal_completed'] == true || remote['is_goal_completed'] == 1)
+            ? 1
+            : 0;
+
+    final existing = await db.query(
+      'daily_habits',
+      where: 'study_date = ?',
+      whereArgs: [studyDate],
+      limit: 1,
+    );
+
+    if (existing.isEmpty) {
+      await db.insert('daily_habits', {
+        'study_date': studyDate,
+        'study_minutes': remoteMinutes,
+        'is_goal_completed': remoteCompleted,
+        'streak_count': remoteStreak,
+        'remote_id': remoteId,
+        'updated_at': remoteUpdated,
+        'is_synced': 1,
+      });
+      return;
+    }
+
+    final local = existing.first;
+    final localUpdated = local['updated_at'] as String?;
+    if (localUpdated != null && localUpdated.compareTo(remoteUpdated) > 0) {
+      return;
+    }
+    await db.update(
+      'daily_habits',
+      {
+        'study_minutes': remoteMinutes,
+        'is_goal_completed': remoteCompleted,
+        'streak_count': remoteStreak,
+        'remote_id': remoteId ?? local['remote_id'],
+        'updated_at': remoteUpdated,
+        'is_synced': 1,
+      },
+      where: 'id = ?',
+      whereArgs: [local['id']],
+    );
+  }
+
+  // ==========================================
+  // 11. DONG DATABASE & RESET USER DATA
+  // ==========================================
+
+  /// Xóa dữ liệu học tập gắn với người dùng hiện tại khi đăng xuất hoặc đổi tài khoản
+  Future<void> clearUserScopedData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('daily_habits');
+      await txn.delete('pomodoro_sessions');
+      await txn.delete('flashcards');
+      await txn.delete('subjects');
+    });
+  }
 
   Future<void> close() async {
     await _database?.close();

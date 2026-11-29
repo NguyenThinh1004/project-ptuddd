@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
+import 'config/supabase_config.dart';
 import 'database/database_helper.dart';
 import 'providers/auth_provider.dart';
 import 'providers/discipline_provider.dart';
 import 'providers/pomodoro_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/api_service.dart';
+import 'services/pomodoro_database_helper.dart';
 import 'theme/app_theme.dart';
 import 'views/auth/home_preview_screen.dart';
 import 'views/auth/login_screen.dart';
@@ -28,17 +30,38 @@ Future<void> main() async {
     databaseFactory = databaseFactoryFfiWeb;
   }
 
-  // Khoi tao SQLite va nap JWT da luu (neu co) khi ung dung bat dau
+  // Khoi tao Supabase (neu duoc cau hinh), SQLite va nap du lieu ky luat + JWT da luu
+  await SupabaseConfig.initializeIfConfigured();
   await DatabaseHelper.instance.database;
   await ApiService.instance.loadSavedSession();
+  final authProvider = AuthProvider();
+  final disciplineProvider = DisciplineProvider();
+  final pomodoroProvider = PomodoroProvider(
+    disciplineProvider: disciplineProvider,
+  );
+  authProvider.configureLocalDataHooks(
+    onClearLocalUserData: () async {
+      await DatabaseHelper.instance.clearUserScopedData();
+      PomodoroDatabaseHelper.instance.clearMemoryCache();
+      disciplineProvider.resetAll();
+      pomodoroProvider.resetStats();
+    },
+    onReloadLocalUserData: () async {
+      await disciplineProvider.loadFromDatabase();
+      await pomodoroProvider.loadFromDatabase();
+    },
+  );
+  await authProvider.restoreSession();
+  await disciplineProvider.loadFromDatabase();
+  await pomodoroProvider.loadFromDatabase();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => DisciplineProvider()),
-        ChangeNotifierProvider(create: (_) => PomodoroProvider()),
+        ChangeNotifierProvider.value(value: authProvider),
+        ChangeNotifierProvider.value(value: disciplineProvider),
+        ChangeNotifierProvider.value(value: pomodoroProvider),
       ],
       child: const StudyMateApp(),
     ),

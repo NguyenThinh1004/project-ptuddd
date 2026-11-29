@@ -24,7 +24,7 @@ class _StubGeminiStudyService(GeminiStudyService):
 def setup_app(tmp_path: Path):
     auth_service = AuthService(
         db_path=str(tmp_path / "ai_test_auth.db"),
-        secret_key="ai-test-secret",
+        secret_key="ai-test-secret-key-at-least-32-bytes-long",
         algorithm="HS256",
         expire_minutes=60,
     )
@@ -183,3 +183,12 @@ def test_legacy_ai_flashcards_endpoint_and_errors(setup_app):
         assert "/api/auth/token" in openapi["paths"]
         assert "/api/ai/generate-flashcards" in openapi["paths"]
         assert "/api/ai/flashcards" in openapi["paths"]
+
+
+def test_gemini_response_schema_converts_cleanly():
+    from google.genai import _transformers as genai_transformers
+    from app.services.llm_service import _GeminiPayloadSchema
+
+    schema = genai_transformers.t_schema(None, _GeminiPayloadSchema)
+    assert schema is not None
+    assert set(schema.properties.keys()) == {"summary", "key_points", "flashcards", "quiz"}

@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/audio_services.dart';
 import '../../services/flashcard_repository.dart';
+import '../../services/supabase_sync_service.dart';
 
 class AiFlashcardsScreen extends StatefulWidget {
   const AiFlashcardsScreen({
@@ -159,6 +160,12 @@ class _AiFlashcardsScreenState extends State<AiFlashcardsScreen> {
         fileBytes: _selectedFileBytes,
         fileName: _selectedFileName,
       );
+      if (_selectedFileBytes != null && _selectedFileName != null) {
+        await SupabaseSyncService.instance.backupDocumentIfReady(
+          bytes: _selectedFileBytes!,
+          fileName: _selectedFileName!,
+        );
+      }
       if (mounted) {
         setState(() {
           _studyKit = result;

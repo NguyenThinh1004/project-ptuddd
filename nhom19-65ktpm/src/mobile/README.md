@@ -46,4 +46,10 @@ flutter run -d chrome
 
 # 5. Chạy bộ kiểm thử tự động
 flutter test
+
+# 6. Đóng gói bản Release APK (trỏ tới Backend Cloud HTTPS + Supabase)
+flutter build apk --release \
+  --dart-define=STUDYMATE_API_BASE_URL=https://studymate-ai-backend.onrender.com \
+  --dart-define=SUPABASE_URL=https://your-project.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-supabase-anon-key
 ```

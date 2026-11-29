@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/discipline_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/supabase_sync_service.dart';
 import '../auth/theme_toggle_button.dart';
 import 'widgets/date_selector_strip.dart';
 import 'widgets/daily_goal_progress_ring.dart';
@@ -15,60 +16,6 @@ import 'widgets/streak_card.dart';
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
-  void _onCompleteSessionPressed(BuildContext context) {
-    final discipline = Provider.of<DisciplineProvider>(context, listen: false);
-    final previousStreak = discipline.currentStreak;
-
-    // Kích hoạt hoàn thành 1 phiên học 25 phút
-    discipline.completeStudySession(
-      minutes: 25,
-      subject: 'Đồng Hồ Focus Pomodoro',
-      note: 'Hoàn thành phiên tập trung 25 phút',
-    );
-
-    final currentStreak = discipline.currentStreak;
-    final streakIncreased = currentStreak > previousStreak;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                streakIncreased
-                    ? '🎉 Tuyệt vời! Đã hoàn thành 25 phút học & Tăng Streak lên $currentStreak ngày!'
-                    : '🎉 Đã ghi nhận +25 phút học tập trung vào mục tiêu hôm nay!',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
-  void _onResetTestPressed(BuildContext context) {
-    final discipline = Provider.of<DisciplineProvider>(context, listen: false);
-    discipline.resetTodayForTesting();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Đã đặt lại tiến độ học hôm nay để bạn kiểm thử lại'),
-        backgroundColor: Color(0xFF64748B),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -79,7 +26,10 @@ class DashboardScreen extends StatelessWidget {
 
     final userName = auth.currentUser?.fullName.isNotEmpty == true
         ? auth.currentUser!.fullName
-        : 'Đào Thị Yến';
+        : 'Người học StudyMate';
+    final userEmail = auth.currentUser?.email.isNotEmpty == true
+        ? auth.currentUser!.email
+        : 'hocvien@studymate.ai';
 
     return Scaffold(
       backgroundColor:
@@ -106,7 +56,7 @@ class DashboardScreen extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 28,
-                    backgroundColor: Colors.white.withOpacity(0.2),
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
                     child: const Icon(
                       Icons.person_rounded,
                       size: 34,
@@ -123,9 +73,11 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'daothiyen@e.tlu.edu.vn • Nhóm 19 - 65KTPM',
+                    '$userEmail • Nhóm 19 - 65KTPM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.85),
+                      color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 12,
                     ),
                   ),
@@ -138,7 +90,7 @@ class DashboardScreen extends StatelessWidget {
               title: const Text('Dashboard Kỷ Luật Cá Nhân',
                   style: TextStyle(fontWeight: FontWeight.w700)),
               selected: true,
-              selectedTileColor: colorScheme.primary.withOpacity(0.1),
+              selectedTileColor: colorScheme.primary.withValues(alpha: 0.1),
               onTap: () => Navigator.of(context).pop(),
             ),
             ListTile(
@@ -187,50 +139,6 @@ class DashboardScreen extends StatelessWidget {
                 Navigator.of(context).pushNamed('/flashcards');
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.auto_stories_rounded,
-                  color: Color(0xFF4F46E5)),
-              title: const Text('Màn hình Splash Logo'),
-              subtitle: const Text('Hiệu ứng chuyển cảnh mượt mà',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed('/splash');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.view_carousel_rounded,
-                  color: Color(0xFF10B981)),
-              title: const Text('Onboarding Giới Thiệu (3 bước)'),
-              subtitle: const Text('AI Speech, Pomodoro, Flashcards',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed('/onboarding');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.lock_outline_rounded,
-                  color: Color(0xFFEA580C)),
-              title: const Text('Đăng nhập / Đăng ký'),
-              subtitle: const Text('Form xác thực có Validation',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed('/login');
-              },
-            ),
-            ListTile(
-              leading:
-                  const Icon(Icons.checklist_rounded, color: Color(0xFF6366F1)),
-              title: const Text('Báo cáo Nghiệm thu Sprint 1'),
-              subtitle: const Text('Tổng quan các tiêu chí đã hoàn thành',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed('/home');
-              },
-            ),
             const Divider(),
             ListTile(
               leading: Icon(
@@ -246,6 +154,20 @@ class DashboardScreen extends StatelessWidget {
                     .toggleTheme();
               },
             ),
+            if (auth.isAuthenticated)
+              ListTile(
+                leading: const Icon(
+                  Icons.logout_rounded,
+                  color: Color(0xFFDC2626),
+                ),
+                title: const Text('Đăng xuất'),
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  await auth.logout();
+                  navigator.pushReplacementNamed('/login');
+                },
+              ),
           ],
         ),
       ),
@@ -334,7 +256,7 @@ class DashboardScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: colorScheme.primary.withOpacity(0.35),
+                      color: colorScheme.primary.withValues(alpha: 0.35),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -344,7 +266,7 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 24,
-                      backgroundColor: Colors.white.withOpacity(0.2),
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
                       child: const Icon(
                         Icons.person_rounded,
                         color: Colors.white,
@@ -369,7 +291,64 @@ class DashboardScreen extends StatelessWidget {
                             'Giữ vững ngọn lửa kỷ luật hôm nay nhé!',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              final summary =
+                                  await SupabaseSyncService.instance.syncAll();
+                              if (summary.synced) {
+                                await discipline.loadFromDatabase();
+                              }
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(summary.message),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    SupabaseSyncService.instance.isCloudReady
+                                        ? Icons.cloud_done_rounded
+                                        : (!auth.isOfflineSession &&
+                                                auth.hasJwtToken)
+                                            ? Icons.verified_user_rounded
+                                            : Icons.offline_bolt_rounded,
+                                    color: Colors.white,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    SupabaseSyncService.instance.isCloudReady
+                                        ? 'Supabase Cloud · Chạm đồng bộ'
+                                        : (!auth.isOfflineSession &&
+                                                auth.hasJwtToken)
+                                            ? 'JWT Online'
+                                            : 'Offline-First',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -429,17 +408,6 @@ class DashboardScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                      ),
-                      onPressed: () => _onCompleteSessionPressed(context),
-                      icon: const Icon(Icons.play_circle_fill_rounded),
-                      label: const Text('Hoàn thành 1 phiên học (+25 phút)'),
-                    ),
-                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFEA580C),
@@ -500,18 +468,6 @@ class DashboardScreen extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => _onResetTestPressed(context),
-                        icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label:
-                            const Text('Đặt lại hôm nay về 0 phút để thử lại'),
                       ),
                     ),
                   ],
@@ -593,7 +549,7 @@ class DashboardScreen extends StatelessWidget {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF0F172A).withOpacity(0.5)
+                                ? const Color(0xFF0F172A).withValues(alpha: 0.5)
                                 : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -603,7 +559,7 @@ class DashboardScreen extends StatelessWidget {
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color:
-                                      const Color(0xFF4F46E5).withOpacity(0.12),
+                                      const Color(0xFF4F46E5).withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Icon(
