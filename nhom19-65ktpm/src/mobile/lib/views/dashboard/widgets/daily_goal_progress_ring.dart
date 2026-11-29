@@ -40,7 +40,7 @@ class DailyGoalProgressRing extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -57,7 +57,7 @@ class DailyGoalProgressRing extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: colorScheme.primary.withOpacity(0.12),
+                        color: colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -85,8 +85,8 @@ class DailyGoalProgressRing extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isCompleted
-                      ? const Color(0xFF10B981).withOpacity(0.15)
-                      : const Color(0xFF4F46E5).withOpacity(0.1),
+                      ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                      : const Color(0xFF4F46E5).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -124,7 +124,7 @@ class DailyGoalProgressRing extends StatelessWidget {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF10B981).withOpacity(0.2),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
                             blurRadius: 32,
                             spreadRadius: 4,
                           ),
@@ -206,12 +206,12 @@ class DailyGoalProgressRing extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF0F172A).withOpacity(0.5)
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.5)
                   : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isDark
-                    ? const Color(0xFF334155).withOpacity(0.5)
+                    ? const Color(0xFF334155).withValues(alpha: 0.5)
                     : const Color(0xFFE2E8F0),
               ),
             ),

@@ -14,49 +14,61 @@ import 'package:provider/provider.dart';
 
 void main() {
   group('DisciplineProvider Unit Tests', () {
-    test('Initial state reflects 7 days streak and 25/30 minutes', () {
+    test('New account starts cleanly with 0 streak, 0 minutes and empty sessions', () {
       final provider = DisciplineProvider();
-      expect(provider.currentStreak, 7);
-      expect(provider.longestStreak, 14);
+      expect(provider.currentStreak, 0);
+      expect(provider.longestStreak, 0);
       expect(provider.dailyGoalMinutes, 30);
-      expect(provider.todayMinutesLearned, 25);
-      expect(provider.todayProgressPercent, 83);
+      expect(provider.todayMinutesLearned, 0);
+      expect(provider.todayProgressPercent, 0);
       expect(provider.isTodayGoalCompleted, isFalse);
-      expect(provider.remainingMinutesToday, 5);
+      expect(provider.remainingMinutesToday, 30);
+      expect(provider.recentSessions, isEmpty);
+
+      final records = provider.getMonthlyHeatmapRecords(30);
+      expect(records.length, 30);
+      expect(records.every((r) => r.minutes == 0 && r.level == 0), isTrue);
     });
 
     test(
-        'completeStudySession increments minutes and reactive streak updates (Acceptance Criteria)',
+        'completeStudySession increments minutes from 0 and updates streak when reaching daily goal',
         () {
       final provider = DisciplineProvider();
-      expect(provider.currentStreak, 7);
+      expect(provider.currentStreak, 0);
       expect(provider.isTodayGoalCompleted, isFalse);
 
-      // Hoàn thành phiên học 25 phút
+      // Phiên 1: 25 phút -> chưa đạt mục tiêu 30 phút nên streak vẫn 0
       provider.completeStudySession(
         minutes: 25,
         subject: 'Focus Pomodoro',
       );
+      expect(provider.todayMinutesLearned, 25);
+      expect(provider.todayProgressPercent, 83);
+      expect(provider.isTodayGoalCompleted, isFalse);
+      expect(provider.currentStreak, 0);
 
-      // Số phút hôm nay tăng lên 25 + 25 = 50 phút
+      // Phiên 2: +25 phút -> 50 phút (vượt mục tiêu 30 phút), streak tăng lên 1
+      provider.completeStudySession(
+        minutes: 25,
+        subject: 'Focus Pomodoro',
+      );
       expect(provider.todayMinutesLearned, 50);
       expect(provider.isTodayGoalCompleted, isTrue);
       expect(provider.todayProgressPercent, 167);
-
-      // Streak tự động tăng lên 8 ngày phản ứng theo thời gian thực!
-      expect(provider.currentStreak, 8);
+      expect(provider.currentStreak, 1);
+      expect(provider.longestStreak, 1);
       expect(provider.hasIncreasedStreakToday, isTrue);
 
       // Gọi tiếp lần nữa trong cùng ngày không tăng thêm streak trùng lặp
       provider.completeStudySession(minutes: 10);
       expect(provider.todayMinutesLearned, 60);
-      expect(provider.currentStreak, 8);
+      expect(provider.currentStreak, 1);
     });
 
     test(
         'Monthly Heatmap records contain 30 days with valid contribution levels',
         () {
-      final provider = DisciplineProvider();
+      final provider = DisciplineProvider.withDemoDataForTesting();
       final records = provider.getMonthlyHeatmapRecords(30);
 
       expect(records.length, 30);
@@ -117,7 +129,7 @@ void main() {
 
     testWidgets('StreakCard displays flame icon and 7 days streak',
         (tester) async {
-      final discipline = DisciplineProvider();
+      final discipline = DisciplineProvider.withDemoDataForTesting();
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -138,7 +150,7 @@ void main() {
 
     testWidgets('DailyGoalProgressRing displays 25/30 minutes and 83%',
         (tester) async {
-      final discipline = DisciplineProvider();
+      final discipline = DisciplineProvider.withDemoDataForTesting();
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -202,7 +214,7 @@ void main() {
     });
 
     testWidgets(
-        'DashboardScreen full view updates streak and progress when completing session (Acceptance Criteria)',
+        'DashboardScreen shows clean zero state for a newly logged-in user',
         (tester) async {
       tester.view.physicalSize = const Size(720, 1600);
       tester.view.devicePixelRatio = 2.0;
@@ -212,20 +224,41 @@ void main() {
           .pumpWidget(createDashboardTestApp(customDiscipline: discipline));
       await tester.pump();
 
+      expect(find.text('0 Ngày'), findsOneWidget);
+      expect(find.text('0 / 30 phút'), findsWidgets);
+      expect(
+        find.text('Chưa có phiên học nào hôm nay. Hãy bắt đầu ngay!'),
+        findsOneWidget,
+      );
+
+      addTearDown(tester.view.resetPhysicalSize);
+    });
+
+    testWidgets(
+        'DashboardScreen full view updates streak and progress when completing session (Acceptance Criteria)',
+        (tester) async {
+      tester.view.physicalSize = const Size(720, 1600);
+      tester.view.devicePixelRatio = 2.0;
+
+      final discipline = DisciplineProvider.withDemoDataForTesting();
+      await tester
+          .pumpWidget(createDashboardTestApp(customDiscipline: discipline));
+      await tester.pump();
+
       // Kiểm tra trạng thái ban đầu: 7 ngày, 83%, 25/30 phút
       expect(find.text('7 Ngày'), findsOneWidget);
       expect(find.text('83'), findsOneWidget);
 
-      // Bấm nút "Hoàn thành 1 phiên học (+25 phút)"
-      final completeButton = find.widgetWithText(
-        ElevatedButton,
-        'Hoàn thành 1 phiên học (+25 phút)',
-      );
-      expect(completeButton, findsOneWidget);
+      // Các nút kiểm thử đã được gỡ khỏi Dashboard chính
+      expect(find.text('Hoàn thành 1 phiên học (+25 phút)'), findsNothing);
+      expect(find.text('Đặt lại hôm nay về 0 phút để thử lại'), findsNothing);
 
-      await tester.ensureVisible(completeButton);
-      await tester.pump();
-      await tester.tap(completeButton);
+      // Khi Pomodoro/study hoàn thành phiên 25 phút -> Dashboard tự phản ứng cập nhật
+      discipline.completeStudySession(
+        minutes: 25,
+        subject: 'Đồng Hồ Focus Pomodoro',
+        note: 'Hoàn thành phiên tập trung 25 phút',
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
 
@@ -234,8 +267,6 @@ void main() {
       expect(find.text('8 Ngày'), findsOneWidget);
       // Số phút học hôm nay đã tăng lên 50 phút
       expect(find.text('50 / 30 phút'), findsWidgets);
-      // Hiển thị thông báo SnackBar chúc mừng
-      expect(find.byType(SnackBar), findsOneWidget);
 
       addTearDown(tester.view.resetPhysicalSize);
     });

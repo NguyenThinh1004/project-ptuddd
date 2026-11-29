@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 1440
     auth_db_path: str = "data/auth.db"
 
+    # Optional Supabase Auth JWT verification
+    supabase_url: str = ""
+    supabase_jwt_secret: str = ""
+    supabase_jwt_audience: str = "authenticated"
+
     # Validation limits
     max_audio_size_mb: int = 20
     max_document_size_mb: int = 10

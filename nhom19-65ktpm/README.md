@@ -279,3 +279,6 @@ Mọi Pull Request **bắt buộc phải có ít nhất 1 lượt Review & Appro
 - Bấm **Delete branch** trên GitHub để dọn dẹp các nhánh tính năng đã hoàn thành.
 
 ---
+
+cd d:\Code\Flutter\projects\project-ptuddd\nhom19-65ktpm\src\mobile
+flutter run --dart-define=SUPABASE_URL=https://impggkpbnalhzkzabveq.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_9AvuY556BMk61mczHXuGgw_DG_Jlnb_ --dart-define=STUDYMATE_API_BASE_URL=http://10.0.2.2:8000

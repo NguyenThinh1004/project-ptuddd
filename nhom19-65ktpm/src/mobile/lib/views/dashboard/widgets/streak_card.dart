@@ -65,12 +65,12 @@ class _StreakCardState extends State<StreakCard>
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: const Color(0xFFEA580C).withOpacity(isDark ? 0.4 : 0.3),
+          color: const Color(0xFFEA580C).withValues(alpha: isDark ? 0.4 : 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFEA580C).withOpacity(isDark ? 0.2 : 0.12),
+            color: const Color(0xFFEA580C).withValues(alpha: isDark ? 0.2 : 0.12),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -100,7 +100,7 @@ class _StreakCardState extends State<StreakCard>
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFEA580C).withOpacity(0.45),
+                        color: const Color(0xFFEA580C).withValues(alpha: 0.45),
                         blurRadius: 14,
                         spreadRadius: 2,
                         offset: const Offset(0, 4),
@@ -144,7 +144,7 @@ class _StreakCardState extends State<StreakCard>
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEA580C).withOpacity(0.15),
+                            color: const Color(0xFFEA580C).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -181,7 +181,7 @@ class _StreakCardState extends State<StreakCard>
 
           // Thanh phân cách nhỏ
           Divider(
-            color: const Color(0xFFEA580C).withOpacity(isDark ? 0.25 : 0.15),
+            color: const Color(0xFFEA580C).withValues(alpha: isDark ? 0.25 : 0.15),
             thickness: 1,
             height: 1,
           ),
@@ -222,7 +222,7 @@ class _StreakCardState extends State<StreakCard>
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? const Color(0xFF10B981).withOpacity(0.15)
+                        ? const Color(0xFF10B981).withValues(alpha: 0.15)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),

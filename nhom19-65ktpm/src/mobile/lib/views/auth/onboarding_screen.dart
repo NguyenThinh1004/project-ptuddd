@@ -250,14 +250,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             height: 150,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: step.accentColor.withOpacity(isDark ? 0.2 : 0.1),
+              color: step.accentColor.withValues(alpha: isDark ? 0.2 : 0.1),
               border: Border.all(
-                color: step.accentColor.withOpacity(0.3),
+                color: step.accentColor.withValues(alpha: 0.3),
                 width: 2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: step.accentColor.withOpacity(isDark ? 0.25 : 0.15),
+                  color: step.accentColor.withValues(alpha: isDark ? 0.25 : 0.15),
                   blurRadius: 28,
                   offset: const Offset(0, 10),
                 ),

@@ -1,7 +1,6 @@
-
 # StudyMate AI - SQLite Database ERD
 
-## 1. So do quan he du lieu
+## 1. Sơ đồ quan hệ dữ liệu
 
 ```mermaid
 erDiagram
@@ -19,6 +18,8 @@ erDiagram
         INTEGER subject_id FK
         TEXT front_text
         TEXT back_text
+        TEXT ipa
+        TEXT example
         INTEGER repetition_level
         INTEGER repetitions
         REAL ease_factor
@@ -28,38 +29,36 @@ erDiagram
 
     pomodoro_sessions {
         INTEGER id PK
+        TEXT mode
         TEXT start_time
         INTEGER duration
+        TEXT quote
         INTEGER is_completed
     }
 
     daily_habits {
         INTEGER id PK
-        TEXT study_date
+        TEXT study_date UK
         INTEGER study_minutes
         INTEGER is_goal_completed
         INTEGER streak_count
     }
 ```
 
-## 2. Mo ta
+## 2. Mô tả
 
-- subjects: Luu danh sach mon hoc.
-- flashcards: Luu the ghi nho va thong tin on tap SM-2.
-- pomodoro_sessions: Luu lich su cac phien hoc.
-- daily_habits: Theo doi thoi quen hoc tap.
+- `subjects`: Lưu danh sách môn học.
+- `flashcards`: Lưu thẻ ghi nhớ (bao gồm `ipa`, `example`) và lịch ôn tập theo thuật toán **SM-2**.
+- `pomodoro_sessions`: Lưu lịch sử các phiên tập trung Pomodoro (`mode`, `start_time`, `duration`, `quote`, `is_completed`).
+- `daily_habits`: Lưu số phút học, trạng thái hoàn thành mục tiêu và chuỗi `streak_count` theo từng ngày (`study_date`).
 
-## 3. Quan he
+## 3. Quan hệ
 
-subjects (1) -- (N) flashcards
+- `subjects (1) -- (N) flashcards`: Mỗi flashcard thuộc về một môn học. Khi xóa môn học, các flashcard liên quan bị xóa theo (`ON DELETE CASCADE`).
 
-Moi flashcard thuoc ve mot mon hoc.
-Khi xoa mon hoc, cac flashcard lien quan
-se duoc xoa theo (ON DELETE CASCADE).
+## 4. Thông số Database
 
-## 4. Database
-
-- Database: studymate.db
-- Version: 2
-- Framework: Flutter
-- Storage: SQLite (sqflite)
+- **Database cục bộ:** `studymate.db` (SQLite `sqflite`)
+- **Version:** `5` (v2 thêm index `idx_flashcards_subject`, v3 thêm `ipa` & `example`, v4 thêm `mode` & `quote`, v5 thêm `remote_id`, `updated_at`, `is_synced`, `is_deleted` phục vụ đồng bộ Supabase)
+- **Cloud Sync:** Supabase PostgreSQL + Row Level Security (`supabase_schema.sql`)
+- **Framework:** Flutter

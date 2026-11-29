@@ -156,7 +156,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                       Container(
                         height: 30,
                         width: 1,
-                        color: Colors.grey.withOpacity(0.3),
+                        color: Colors.grey.withValues(alpha: 0.3),
                       ),
                       Column(
                         children: [
@@ -176,7 +176,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                       Container(
                         height: 30,
                         width: 1,
-                        color: Colors.grey.withOpacity(0.3),
+                        color: Colors.grey.withValues(alpha: 0.3),
                       ),
                       Column(
                         children: [
@@ -241,7 +241,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -259,7 +259,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.12),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
@@ -306,7 +306,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withOpacity(0.12),
+                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -359,15 +359,15 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                             )
                           : Border.all(
                               color: isDark
-                                  ? const Color(0xFF334155).withOpacity(0.4)
-                                  : Colors.black.withOpacity(0.04),
+                                  ? const Color(0xFF334155).withValues(alpha: 0.4)
+                                  : Colors.black.withValues(alpha: 0.04),
                               width: 1,
                             ),
                       boxShadow: isToday
                           ? [
                               BoxShadow(
                                 color:
-                                    const Color(0xFFF59E0B).withOpacity(0.4),
+                                    const Color(0xFFF59E0B).withValues(alpha: 0.4),
                                 blurRadius: 6,
                                 spreadRadius: 1,
                               ),
@@ -453,7 +453,7 @@ class MonthlyHeatmapGrid extends StatelessWidget {
                         border: Border.all(
                           color: isDark
                               ? const Color(0xFF334155)
-                              : Colors.black.withOpacity(0.08),
+                              : Colors.black.withValues(alpha: 0.08),
                           width: 0.5,
                         ),
                       ),

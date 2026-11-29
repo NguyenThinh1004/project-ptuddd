@@ -30,9 +30,9 @@ class PomodoroProvider extends ChangeNotifier {
   Timer? _timer;
   final PomodoroAlarmPlayer _alarmPlayer;
 
-  // Số phiên tập trung đã hoàn thành
-  int _completedSessionsCount = 2; // Giả lập đã có 2 phiên trước đó
-  int _totalFocusMinutesToday = 50;
+  // Số phiên tập trung đã hoàn thành (mặc định 0 cho tài khoản mới)
+  int _completedSessionsCount = 0;
+  int _totalFocusMinutesToday = 0;
 
   // Chế độ khóa xao nhãng (Distraction Lock Mode) & Âm thanh
   bool _isDistractionLockEnabled = false;
@@ -107,6 +107,34 @@ class PomodoroProvider extends ChangeNotifier {
   /// Gán DisciplineProvider để đồng bộ dữ liệu thời gian thực
   void updateDisciplineProvider(DisciplineProvider discipline) {
     _disciplineProvider = discipline;
+  }
+
+  /// Nạp thống kê phiên tập trung hôm nay từ SQLite
+  Future<void> loadFromDatabase() async {
+    await PomodoroDatabaseHelper.instance.initDatabase();
+    final sessions = await PomodoroDatabaseHelper.instance.getAllSessions();
+    final now = DateTime.now();
+    final todayFocus = sessions.where((r) {
+      final local = r.completedAt.toLocal();
+      return r.mode == 'focus' &&
+          r.isCompleted &&
+          local.year == now.year &&
+          local.month == now.month &&
+          local.day == now.day;
+    }).toList();
+    _completedSessionsCount = todayFocus.length;
+    _totalFocusMinutesToday = todayFocus.fold<int>(
+      0,
+      (sum, r) => sum + r.durationMinutes,
+    );
+    notifyListeners();
+  }
+
+  /// Đặt lại thống kê hôm nay về 0 (khi đăng xuất hoặc đổi tài khoản)
+  void resetStats() {
+    _completedSessionsCount = 0;
+    _totalFocusMinutesToday = 0;
+    notifyListeners();
   }
 
   void _resetTimeToCurrentMode() {
@@ -202,7 +230,8 @@ class PomodoroProvider extends ChangeNotifier {
   void _autoSwitchToNextMode() {
     if (_currentMode == PomodoroMode.focus) {
       // Nếu đã đủ chu kỳ (ví dụ 4 phiên) -> Nghỉ dài
-      if (_completedSessionsCount % _longBreakInterval == 0) {
+      if (_completedSessionsCount > 0 &&
+          _completedSessionsCount % _longBreakInterval == 0) {
         _currentMode = PomodoroMode.longBreak;
       } else {
         _currentMode = PomodoroMode.shortBreak;

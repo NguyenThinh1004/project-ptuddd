@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/discipline_provider.dart';
 import '../../providers/pomodoro_provider.dart';
-import '../../services/pomodoro_database_helper.dart';
 import '../auth/theme_toggle_button.dart';
 import 'widgets/circular_timer_widget.dart';
 import 'widgets/distraction_lock_view.dart';
@@ -27,7 +26,6 @@ class PomodoroScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final pomodoro = Provider.of<PomodoroProvider>(context);
     final discipline = Provider.of<DisciplineProvider>(context);
@@ -220,7 +218,7 @@ class PomodoroScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.12),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Text(
@@ -291,7 +289,7 @@ class PomodoroScreen extends StatelessWidget {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
+                      color: Colors.black.withValues(alpha: 0.06),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -327,7 +325,7 @@ class PomodoroScreen extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark
-            ? const Color(0xFF0F172A).withOpacity(0.5)
+            ? const Color(0xFF0F172A).withValues(alpha: 0.5)
             : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
       ),

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
+import '../dashboard/dashboard_screen.dart';
 import 'onboarding_screen.dart';
 import 'theme_toggle_button.dart';
 
@@ -61,10 +64,13 @@ class _SplashScreenState extends State<SplashScreen>
   void _navigateToOnboarding() {
     if (!mounted) return;
     _navigationTimer?.cancel();
+    final isAuthenticated =
+        Provider.of<AuthProvider>(context, listen: false).isAuthenticated;
+    final Widget destination =
+        isAuthenticated ? const DashboardScreen() : const OnboardingScreen();
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const OnboardingScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) => destination,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           const begin = Offset(0.0, 0.05);
           const end = Offset.zero;
@@ -143,8 +149,8 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: colorScheme.primary.withOpacity(
-                                    isDark ? 0.45 : 0.35,
+                                  color: colorScheme.primary.withValues(
+                                    alpha: isDark ? 0.45 : 0.35,
                                   ),
                                   blurRadius: 36,
                                   spreadRadius: 6,

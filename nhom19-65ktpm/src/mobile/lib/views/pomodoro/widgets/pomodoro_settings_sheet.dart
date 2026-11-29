@@ -103,7 +103,7 @@ class _PomodoroSettingsSheetState extends State<PomodoroSettingsSheet> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEA580C).withOpacity(0.12),
+                        color: const Color(0xFFEA580C).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
@@ -186,7 +186,7 @@ class _PomodoroSettingsSheetState extends State<PomodoroSettingsSheet> {
                 'Phát âm thanh chuông và rung phản hồi khi kết thúc phiên',
                 style: TextStyle(fontSize: 12),
               ),
-              activeColor: const Color(0xFFEA580C),
+              activeThumbColor: const Color(0xFFEA580C),
               value: _soundEnabled,
               onChanged: (val) => setState(() => _soundEnabled = val),
             ),
@@ -202,7 +202,7 @@ class _PomodoroSettingsSheetState extends State<PomodoroSettingsSheet> {
                 'Giữ màn hình luôn sáng và hiển thị trích dẫn truyền cảm hứng',
                 style: TextStyle(fontSize: 12),
               ),
-              activeColor: const Color(0xFF10B981),
+              activeThumbColor: const Color(0xFF10B981),
               value: _distractionLock,
               onChanged: (val) => setState(() => _distractionLock = val),
             ),
@@ -213,10 +213,10 @@ class _PomodoroSettingsSheetState extends State<PomodoroSettingsSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEA580C).withOpacity(0.08),
+                color: const Color(0xFFEA580C).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: const Color(0xFFEA580C).withOpacity(0.2),
+                  color: const Color(0xFFEA580C).withValues(alpha: 0.2),
                 ),
               ),
               child: Row(
@@ -279,7 +279,7 @@ class _PomodoroSettingsSheetState extends State<PomodoroSettingsSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
