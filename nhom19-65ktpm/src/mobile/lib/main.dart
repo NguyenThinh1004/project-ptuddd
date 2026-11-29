@@ -30,28 +30,31 @@ Future<void> main() async {
     databaseFactory = databaseFactoryFfiWeb;
   }
 
-  // Khoi tao Supabase (neu duoc cau hinh), SQLite va nap du lieu ky luat + JWT da luu
+  // Khoi tao Supabase (neu duoc cau hinh) va nap phien dang nhap + DB rieng theo tai khoan
   await SupabaseConfig.initializeIfConfigured();
-  await DatabaseHelper.instance.database;
   await ApiService.instance.loadSavedSession();
   final authProvider = AuthProvider();
   final disciplineProvider = DisciplineProvider();
   final pomodoroProvider = PomodoroProvider(
     disciplineProvider: disciplineProvider,
   );
+  Future<void> resetUiForScope(String? userId) async {
+    await DatabaseHelper.instance.switchUserScope(userId);
+    PomodoroDatabaseHelper.instance.clearMemoryCache();
+    disciplineProvider.resetAll();
+    pomodoroProvider.resetStats();
+  }
+
   authProvider.configureLocalDataHooks(
-    onClearLocalUserData: () async {
-      await DatabaseHelper.instance.clearUserScopedData();
-      PomodoroDatabaseHelper.instance.clearMemoryCache();
-      disciplineProvider.resetAll();
-      pomodoroProvider.resetStats();
-    },
+    onPrepareUserScope: resetUiForScope,
     onReloadLocalUserData: () async {
       await disciplineProvider.loadFromDatabase();
       await pomodoroProvider.loadFromDatabase();
     },
+    onLogoutSessionReset: () => resetUiForScope(null),
   );
   await authProvider.restoreSession();
+  await DatabaseHelper.instance.database;
   await disciplineProvider.loadFromDatabase();
   await pomodoroProvider.loadFromDatabase();
 

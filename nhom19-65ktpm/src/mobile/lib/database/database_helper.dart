@@ -14,9 +14,30 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const int _databaseVersion = 5;
-  static const String _databaseName = 'studymate.db';
+  static const String _defaultDatabaseName = 'studymate.db';
 
+  String _activeDatabaseName = _defaultDatabaseName;
   Database? _database;
+
+  String get activeDatabaseName => _activeDatabaseName;
+
+  /// Tạo tên file SQLite riêng cho từng tài khoản để không xóa/lẫn dữ liệu khi đăng xuất
+  static String databaseNameForUser(String? userId) {
+    final trimmed = userId?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return _defaultDatabaseName;
+    }
+    final sanitized = trimmed.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return 'studymate_user_$sanitized.db';
+  }
+
+  /// Chuyển kết nối SQLite sang DB riêng của tài khoản [userId] (null = chế độ khách)
+  Future<void> switchUserScope(String? userId) async {
+    final nextName = databaseNameForUser(userId);
+    if (nextName == _activeDatabaseName) return;
+    await close();
+    _activeDatabaseName = nextName;
+  }
 
   // ==========================================
   // 2. MO VA KHOI TAO DATABASE
@@ -28,7 +49,7 @@ class DatabaseHelper {
     }
 
     final databasePath = await getDatabasesPath();
-    final path = join(databasePath, _databaseName);
+    final path = join(databasePath, _activeDatabaseName);
 
     _database = await openDatabase(
       path,
@@ -138,8 +159,10 @@ class DatabaseHelper {
       ON flashcards(subject_id)
     ''');
 
-    // Them du lieu mau khi tao database lan dau
-    await _seedData(db);
+    // Chi gieo du lieu flashcard mau cho DB mac dinh (guest), tai khoan moi bat dau sach
+    if (_activeDatabaseName == _defaultDatabaseName) {
+      await _seedData(db);
+    }
   }
 
   // ==========================================

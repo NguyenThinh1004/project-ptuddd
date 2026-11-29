@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
 import '../database/database_helper.dart';
 import 'sm2_service.dart';
+import 'supabase_sync_service.dart';
 
 class FlashcardCategory {
   const FlashcardCategory({
@@ -112,6 +114,12 @@ class SqliteFlashcardRepository implements FlashcardRepository {
 
   final DatabaseHelper _database;
 
+  void _triggerCloudSync() {
+    if (SupabaseSyncService.instance.isCloudReady) {
+      unawaited(SupabaseSyncService.instance.syncAll());
+    }
+  }
+
   @override
   Future<List<FlashcardCategory>> getCategories() async {
     final rows = await _database.getSubjectsWithCardCounts();
@@ -138,16 +146,22 @@ class SqliteFlashcardRepository implements FlashcardRepository {
   }
 
   @override
-  Future<int> createCategory(String name) => _database.insertSubject(name);
-
-  @override
-  Future<void> renameCategory(int subjectId, String name) {
-    return _database.updateSubject(subjectId: subjectId, name: name);
+  Future<int> createCategory(String name) async {
+    final id = await _database.insertSubject(name);
+    _triggerCloudSync();
+    return id;
   }
 
   @override
-  Future<void> deleteCategory(int subjectId) {
-    return _database.deleteSubject(subjectId);
+  Future<void> renameCategory(int subjectId, String name) async {
+    await _database.updateSubject(subjectId: subjectId, name: name);
+    _triggerCloudSync();
+  }
+
+  @override
+  Future<void> deleteCategory(int subjectId) async {
+    await _database.deleteSubject(subjectId);
+    _triggerCloudSync();
   }
 
   @override
@@ -157,14 +171,16 @@ class SqliteFlashcardRepository implements FlashcardRepository {
     required String back,
     String? ipa,
     String? example,
-  }) {
-    return _database.insertFlashcard(
+  }) async {
+    final id = await _database.insertFlashcard(
       subjectId: subjectId,
       front: front,
       back: back,
       ipa: ipa,
       example: example,
     );
+    _triggerCloudSync();
+    return id;
   }
 
   @override
@@ -174,30 +190,34 @@ class SqliteFlashcardRepository implements FlashcardRepository {
     required String back,
     String? ipa,
     String? example,
-  }) {
-    return _database.updateFlashcard(
+  }) async {
+    await _database.updateFlashcard(
       flashcardId: cardId,
       front: front,
       back: back,
       ipa: ipa,
       example: example,
     );
+    _triggerCloudSync();
   }
 
   @override
-  Future<void> deleteCard(int cardId) {
-    return _database.deleteFlashcard(cardId);
+  Future<void> deleteCard(int cardId) async {
+    await _database.deleteFlashcard(cardId);
+    _triggerCloudSync();
   }
 
   @override
   Future<Sm2Result> reviewCard({
     required StudyFlashcard card,
     required int quality,
-  }) {
-    return _database.reviewFlashcard(
+  }) async {
+    final result = await _database.reviewFlashcard(
       flashcardId: card.id,
       quality: quality,
     );
+    _triggerCloudSync();
+    return result;
   }
 }
 

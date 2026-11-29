@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../database/database_helper.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Đại diện cho một phiên học tập đã hoàn thành
 class StudySession {
@@ -174,6 +175,9 @@ class DisciplineProvider extends ChangeNotifier {
         isGoalCompleted: _todayMinutesLearned >= _dailyGoalMinutes,
         streakCount: _currentStreak,
       );
+      if (SupabaseSyncService.instance.isCloudReady) {
+        unawaited(SupabaseSyncService.instance.syncAll());
+      }
     } catch (error) {
       if (error is! MissingPluginException && error is! StateError) {
         debugPrint('Không thể lưu daily_habits vào SQLite: $error');
