@@ -1,4 +1,6 @@
 
+import 'dart:typed_data';
+
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -13,7 +15,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper._();
 
-  static const int _databaseVersion = 5;
+  static const int _databaseVersion = 7;
   static const String _defaultDatabaseName = 'studymate.db';
 
   String _activeDatabaseName = _defaultDatabaseName;
@@ -159,6 +161,36 @@ class DatabaseHelper {
       ON flashcards(subject_id)
     ''');
 
+    // BANG 5: SUBJECT DOCUMENTS
+    // Luu tru tai lieu mon hoc (.txt, .md, .pdf, .docx) va ghi chu bai giang
+
+    await db.execute('''
+      CREATE TABLE subject_documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject_id INTEGER NOT NULL,
+        file_name TEXT NOT NULL,
+        file_ext TEXT NOT NULL DEFAULT '',
+        file_size INTEGER NOT NULL DEFAULT 0,
+        content_bytes BLOB,
+        notes_text TEXT NOT NULL DEFAULT '',
+        summary_text TEXT,
+        remote_path TEXT,
+        remote_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (subject_id)
+          REFERENCES subjects(id)
+          ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_subject_documents_subject
+      ON subject_documents(subject_id)
+    ''');
+
     // Chi gieo du lieu flashcard mau cho DB mac dinh (guest), tai khoan moi bat dau sach
     if (_activeDatabaseName == _defaultDatabaseName) {
       await _seedData(db);
@@ -215,6 +247,37 @@ class DatabaseHelper {
           'ALTER TABLE $table ADD COLUMN is_synced INTEGER NOT NULL DEFAULT 0',
         );
       }
+    }
+
+    if (oldVersion < 6 && newVersion >= 6) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS subject_documents (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          subject_id INTEGER NOT NULL,
+          file_name TEXT NOT NULL,
+          file_ext TEXT NOT NULL DEFAULT '',
+          file_size INTEGER NOT NULL DEFAULT 0,
+          content_bytes BLOB,
+          notes_text TEXT NOT NULL DEFAULT '',
+          summary_text TEXT,
+          remote_path TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT,
+          is_synced INTEGER NOT NULL DEFAULT 0,
+          is_deleted INTEGER NOT NULL DEFAULT 0,
+          FOREIGN KEY (subject_id)
+            REFERENCES subjects(id)
+            ON DELETE CASCADE
+        )
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_subject_documents_subject
+        ON subject_documents(subject_id)
+      ''');
+    }
+
+    if (oldVersion < 7 && newVersion >= 7) {
+      await db.execute('ALTER TABLE subject_documents ADD COLUMN remote_id TEXT');
     }
   }
 
@@ -304,15 +367,120 @@ class DatabaseHelper {
   Future<List<Map<String, Object?>>> getSubjectsWithCardCounts() async {
     final db = await database;
     return db.rawQuery('''
-      SELECT subjects.*, COUNT(flashcards.id) AS card_count
+      SELECT
+        subjects.*,
+        (
+          SELECT COUNT(*)
+          FROM flashcards
+          WHERE flashcards.subject_id = subjects.id
+            AND flashcards.is_deleted = 0
+        ) AS card_count,
+        (
+          SELECT COUNT(*)
+          FROM subject_documents
+          WHERE subject_documents.subject_id = subjects.id
+            AND subject_documents.is_deleted = 0
+        ) AS document_count
       FROM subjects
-      LEFT JOIN flashcards
-        ON flashcards.subject_id = subjects.id
-        AND flashcards.is_deleted = 0
       WHERE subjects.is_deleted = 0
-      GROUP BY subjects.id
       ORDER BY subjects.id ASC
     ''');
+  }
+
+  Future<int> insertSubjectDocument({
+    required int subjectId,
+    required String fileName,
+    String fileExt = '',
+    int fileSize = 0,
+    Uint8List? contentBytes,
+    String notesText = '',
+    String? summaryText,
+    String? remotePath,
+  }) async {
+    final cleanedName = fileName.trim();
+    if (cleanedName.isEmpty) {
+      throw ArgumentError.value(
+        fileName,
+        'fileName',
+        'Tên tài liệu không được để trống.',
+      );
+    }
+    final db = await database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    return db.insert('subject_documents', {
+      'subject_id': subjectId,
+      'file_name': cleanedName,
+      'file_ext': fileExt.toLowerCase(),
+      'file_size': fileSize,
+      'content_bytes': contentBytes,
+      'notes_text': notesText,
+      'summary_text': summaryText,
+      'remote_path': remotePath,
+      'created_at': now,
+      'updated_at': now,
+      'is_synced': 0,
+      'is_deleted': 0,
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getSubjectDocuments(
+    int subjectId,
+  ) async {
+    final db = await database;
+    return db.query(
+      'subject_documents',
+      where: 'subject_id = ? AND is_deleted = 0',
+      whereArgs: [subjectId],
+      orderBy: 'id DESC',
+    );
+  }
+
+  Future<void> updateSubjectDocumentSummary({
+    required int documentId,
+    required String summaryText,
+  }) async {
+    final db = await database;
+    await db.update(
+      'subject_documents',
+      {
+        'summary_text': summaryText,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_synced': 0,
+      },
+      where: 'id = ?',
+      whereArgs: [documentId],
+    );
+  }
+
+  Future<void> deleteSubjectDocument(int documentId) async {
+    final db = await database;
+    final rows = await db.query(
+      'subject_documents',
+      columns: ['remote_id'],
+      where: 'id = ?',
+      whereArgs: [documentId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+
+    if (rows.first['remote_id'] != null) {
+      await db.update(
+        'subject_documents',
+        {
+          'is_deleted': 1,
+          'is_synced': 0,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [documentId],
+      );
+    } else {
+      await db.delete(
+        'subject_documents',
+        where: 'id = ?',
+        whereArgs: [documentId],
+      );
+    }
   }
 
   // ==========================================
@@ -405,6 +573,12 @@ class DatabaseHelper {
       );
       await db.update(
         'flashcards',
+        {'is_deleted': 1, 'is_synced': 0, 'updated_at': now},
+        where: 'subject_id = ?',
+        whereArgs: [subjectId],
+      );
+      await db.update(
+        'subject_documents',
         {'is_deleted': 1, 'is_synced': 0, 'updated_at': now},
         where: 'subject_id = ?',
         whereArgs: [subjectId],
@@ -949,6 +1123,109 @@ class DatabaseHelper {
     );
   }
 
+  Future<void> markSubjectDocumentSynced({
+    required int localId,
+    required String remoteId,
+    required String updatedAt,
+    String? remotePath,
+  }) async {
+    final db = await database;
+    await db.update(
+      'subject_documents',
+      {
+        'remote_id': remoteId,
+        'updated_at': updatedAt,
+        if (remotePath != null) 'remote_path': remotePath,
+        'is_synced': 1,
+      },
+      where: 'id = ?',
+      whereArgs: [localId],
+    );
+  }
+
+  Future<Map<String, Object?>?> getSubjectDocumentByRemoteId(
+    String remoteId,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'subject_documents',
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first;
+  }
+
+  Future<void> upsertSubjectDocumentFromRemote(
+    Map<String, dynamic> remote, {
+    Uint8List? downloadedBytes,
+  }) async {
+    final db = await database;
+    final remoteId = remote['id'] as String;
+    final deletedAt = remote['deleted_at'] as String?;
+    final remoteUpdated = (remote['updated_at'] as String?) ??
+        DateTime.now().toUtc().toIso8601String();
+
+    final existing = await db.query(
+      'subject_documents',
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+
+    if (deletedAt != null) {
+      if (existing.isNotEmpty) {
+        await db.delete(
+          'subject_documents',
+          where: 'id = ?',
+          whereArgs: [existing.first['id']],
+        );
+      }
+      return;
+    }
+
+    final subjectRemoteId = remote['subject_id'] as String?;
+    if (subjectRemoteId == null) return;
+    final localSubjectId = await getLocalSubjectIdByRemoteId(subjectRemoteId);
+    if (localSubjectId == null) return;
+
+    final existingBytes =
+        existing.isNotEmpty ? existing.first['content_bytes'] : null;
+    final values = <String, Object?>{
+      'subject_id': localSubjectId,
+      'file_name': (remote['file_name'] as String?) ?? 'document',
+      'file_ext': (remote['file_ext'] as String?) ?? '',
+      'file_size': (remote['file_size'] as num?)?.toInt() ?? 0,
+      'content_bytes': downloadedBytes ?? existingBytes,
+      'notes_text': (remote['notes_text'] as String?) ?? '',
+      'summary_text': remote['summary_text'] as String?,
+      'remote_path': remote['remote_path'] as String?,
+      'remote_id': remoteId,
+      'created_at': (remote['created_at'] as String?) ?? remoteUpdated,
+      'updated_at': remoteUpdated,
+      'is_synced': 1,
+      'is_deleted': 0,
+    };
+
+    if (existing.isEmpty) {
+      await db.insert('subject_documents', values);
+      return;
+    }
+
+    final local = existing.first;
+    final localUpdated = local['updated_at'] as String?;
+    if (localUpdated != null && localUpdated.compareTo(remoteUpdated) > 0) {
+      return;
+    }
+    await db.update(
+      'subject_documents',
+      values,
+      where: 'id = ?',
+      whereArgs: [local['id']],
+    );
+  }
+
   // ==========================================
   // 11. DONG DATABASE & RESET USER DATA
   // ==========================================
@@ -959,6 +1236,7 @@ class DatabaseHelper {
     await db.transaction((txn) async {
       await txn.delete('daily_habits');
       await txn.delete('pomodoro_sessions');
+      await txn.delete('subject_documents');
       await txn.delete('flashcards');
       await txn.delete('subjects');
     });
