@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_service.dart';
+import '../../services/audio_services.dart';
 import '../../services/flashcard_repository.dart';
 import 'ai_flashcards_screen.dart';
 import 'flashcard_quiz_screen.dart';
@@ -10,24 +12,61 @@ class FlashcardDeckScreen extends StatefulWidget {
     super.key,
     required this.category,
     required this.repository,
+    this.initialTabIndex = 0,
+    this.apiService,
+    this.ttsService,
+    this.documentPicker,
   });
 
   final FlashcardCategory category;
   final FlashcardRepository repository;
+  final int initialTabIndex;
+  final ApiService? apiService;
+  final EnglishTtsService? ttsService;
+  final Future<PickedDocumentData?> Function()? documentPicker;
 
   @override
   State<FlashcardDeckScreen> createState() => _FlashcardDeckScreenState();
 }
 
-class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
+class _FlashcardDeckScreenState extends State<FlashcardDeckScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   List<StudyFlashcard> _cards = const [];
+  List<AiGeneratedQuizQuestion> _aiQuizQuestions = const [];
+  int _documentCount = 0;
+  int _quizRefreshToken = 0;
   Object? _loadError;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    _documentCount = widget.category.documentCount;
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     _loadCards();
+    _loadDocumentCount();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDocumentCount() async {
+    try {
+      final docs = await widget.repository.getDocuments(widget.category.id);
+      if (mounted) {
+        setState(() => _documentCount = docs.length);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadCards() async {
@@ -41,6 +80,7 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
       if (mounted) {
         setState(() {
           _cards = cards;
+          _quizRefreshToken++;
           _isLoading = false;
         });
       }
@@ -165,22 +205,6 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'AI Tạo thẻ vào môn này',
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => AiFlashcardsScreen(
-                    categories: [widget.category],
-                    initialCategory: widget.category,
-                    repository: widget.repository,
-                  ),
-                ),
-              );
-              if (mounted) await _loadCards();
-            },
-            icon: const Icon(Icons.auto_awesome_rounded),
-          ),
-          IconButton(
             tooltip: 'Ôn tập thẻ đến hạn',
             onPressed: _cards.isEmpty ? null : _openReview,
             icon: const Icon(Icons.style_rounded),
@@ -191,28 +215,78 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
             icon: const Icon(Icons.quiz_rounded),
           ),
         ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: [
+            Tab(
+              icon: const Icon(Icons.style_outlined, size: 18),
+              text: 'Thẻ (${_cards.length})',
+            ),
+            Tab(
+              icon: const Icon(Icons.folder_copy_outlined, size: 18),
+              text: 'Tài liệu & AI ($_documentCount)',
+            ),
+            Tab(
+              icon: const Icon(Icons.quiz_outlined, size: 18),
+              text: _aiQuizQuestions.isNotEmpty
+                  ? 'Quiz (${_aiQuizQuestions.length})'
+                  : 'Quiz',
+            ),
+          ],
+        ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _loadError != null
-              ? _buildLoadError(theme)
-              : _cards.isEmpty
-                  ? _buildEmptyState(theme)
-                  : RefreshIndicator(
-                      onRefresh: _loadCards,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                        itemCount: _cards.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) =>
-                            _buildFlashcard(_cards[index], theme),
-                      ),
-                    ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCardDialog(),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm thẻ'),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _loadError != null
+                  ? _buildLoadError(theme)
+                  : _cards.isEmpty
+                      ? _buildEmptyState(theme)
+                      : RefreshIndicator(
+                          onRefresh: _loadCards,
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                            itemCount: _cards.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) =>
+                                _buildFlashcard(_cards[index], theme),
+                          ),
+                        ),
+          SubjectDocumentsAiView(
+            categories: [widget.category],
+            fixedSubject: widget.category,
+            repository: widget.repository,
+            apiService: widget.apiService,
+            ttsService: widget.ttsService,
+            documentPicker: widget.documentPicker,
+            onCardsSaved: _loadCards,
+            onDocumentsChanged: _loadDocumentCount,
+            onQuizGenerated: (questions) {
+              setState(() {
+                _aiQuizQuestions = questions;
+              });
+            },
+          ),
+          FlashcardQuizView(
+            category: widget.category,
+            repository: widget.repository,
+            aiQuestions: _aiQuizQuestions,
+            refreshToken: _quizRefreshToken,
+            onBackToCards: () => _tabController.animateTo(0),
+            onOpenAiTab: () => _tabController.animateTo(1),
+          ),
+        ],
       ),
+      floatingActionButton: _tabController.index == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => _showCardDialog(),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Thêm thẻ'),
+            )
+          : null,
     );
   }
 
