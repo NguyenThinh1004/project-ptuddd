@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database_helper.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Đại diện cho một phiên học tập đã hoàn thành
 class StudySession {
@@ -79,6 +81,7 @@ class DisciplineProvider extends ChangeNotifier {
   void resetAll() {
     _currentStreak = 0;
     _longestStreak = 0;
+    _dailyGoalMinutes = 30;
     _todayMinutesLearned = 0;
     _hasIncreasedStreakToday = false;
     _dailyStudyMinutes.clear();
@@ -86,9 +89,33 @@ class DisciplineProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  String get _dailyGoalPrefsKey =>
+      'studymate_daily_goal_${_database.activeDatabaseName}';
+
+  Future<void> _loadDailyGoalPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedGoal = prefs.getInt(_dailyGoalPrefsKey);
+      _dailyGoalMinutes =
+          (savedGoal != null && savedGoal > 0 && savedGoal <= 600)
+              ? savedGoal
+              : 30;
+    } catch (_) {
+      // Bỏ qua trong môi trường unit test không có SharedPreferences
+    }
+  }
+
+  Future<void> _persistDailyGoalPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_dailyGoalPrefsKey, _dailyGoalMinutes);
+    } catch (_) {}
+  }
+
   /// Nạp dữ liệu kỷ luật từ SQLite (`daily_habits` & `pomodoro_sessions`).
   /// Không tự ý gieo dữ liệu mẫu để tài khoản mới luôn bắt đầu từ 0.
   Future<void> loadFromDatabase() async {
+    await _loadDailyGoalPreference();
     try {
       final rows = await _database.getDailyHabits(limitDays: 60);
       final pomodoroRows = await _database.getPomodoroSessions();
@@ -174,6 +201,9 @@ class DisciplineProvider extends ChangeNotifier {
         isGoalCompleted: _todayMinutesLearned >= _dailyGoalMinutes,
         streakCount: _currentStreak,
       );
+      if (SupabaseSyncService.instance.isCloudReady) {
+        unawaited(SupabaseSyncService.instance.syncAll());
+      }
     } catch (error) {
       if (error is! MissingPluginException && error is! StateError) {
         debugPrint('Không thể lưu daily_habits vào SQLite: $error');
@@ -332,11 +362,22 @@ class DisciplineProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cập nhật mục tiêu học tập hàng ngày
+  /// Cập nhật mục tiêu học tập hàng ngày (1 - 600 phút) và lưu riêng theo tài khoản
   void setDailyGoalMinutes(int minutes) {
-    if (minutes > 0) {
-      _dailyGoalMinutes = minutes;
-      notifyListeners();
+    if (minutes <= 0 || minutes > 600) return;
+    _dailyGoalMinutes = minutes;
+    final todayKey = dateToKey(DateTime.now());
+    if (!_hasIncreasedStreakToday && _todayMinutesLearned >= _dailyGoalMinutes) {
+      _currentStreak += 1;
+      _hasIncreasedStreakToday = true;
+      if (_currentStreak > _longestStreak) {
+        _longestStreak = _currentStreak;
+      }
+    }
+    notifyListeners();
+    unawaited(_persistDailyGoalPreference());
+    if (_todayMinutesLearned > 0 || _dailyStudyMinutes.containsKey(todayKey)) {
+      unawaited(_persistTodayHabit());
     }
   }
 

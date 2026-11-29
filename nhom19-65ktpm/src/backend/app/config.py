@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # Google Gemini LLM
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     llm_local_fallback: bool = False
 
     # JWT Auth & SQLite user store

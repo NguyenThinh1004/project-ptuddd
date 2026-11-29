@@ -33,6 +33,10 @@ abstract interface class SupabaseCloudGateway {
     required String objectPath,
     required Uint8List bytes,
   });
+  Future<Uint8List?> downloadFile({
+    required String bucket,
+    required String objectPath,
+  });
 }
 
 class SupabaseSdkCloudGateway implements SupabaseCloudGateway {
@@ -88,6 +92,20 @@ class SupabaseSdkCloudGateway implements SupabaseCloudGateway {
         );
     return objectPath;
   }
+
+  @override
+  Future<Uint8List?> downloadFile({
+    required String bucket,
+    required String objectPath,
+  }) async {
+    if (objectPath.trim().isEmpty) return null;
+    try {
+      return await _client.storage.from(bucket).download(objectPath);
+    } catch (error) {
+      debugPrint('Không thể tải tài liệu từ Supabase Storage: $error');
+      return null;
+    }
+  }
 }
 
 /// Dịch vụ đồng bộ hai chiều Offline-First giữa SQLite (`studymate.db`) và Supabase PostgreSQL + Storage.
@@ -140,11 +158,13 @@ class SupabaseSyncService {
     try {
       pushed += await _pushSubjects(userId);
       pushed += await _pushFlashcards(userId);
+      pushed += await _pushSubjectDocuments(userId);
       pushed += await _pushPomodoroSessions(userId);
       pushed += await _pushDailyHabits(userId);
 
       pulled += await _pullSubjects(userId);
       pulled += await _pullFlashcards(userId);
+      pulled += await _pullSubjectDocuments(userId);
       pulled += await _pullPomodoroSessions(userId);
       pulled += await _pullDailyHabits(userId);
 
@@ -343,6 +363,96 @@ class SupabaseSyncService {
     final rows = await _gateway.fetchRows('daily_habits', userId);
     for (final remote in rows) {
       await _database.upsertDailyHabitFromRemote(remote);
+    }
+    return rows.length;
+  }
+
+  Future<int> _pushSubjectDocuments(String userId) async {
+    final rows = await _database.getUnsyncedRows('subject_documents');
+    var count = 0;
+    for (final row in rows) {
+      final localId = row['id'] as int;
+      final localSubjectId = row['subject_id'] as int;
+      final subjectRemoteId =
+          await _database.getSubjectRemoteId(localSubjectId);
+      if (subjectRemoteId == null) continue;
+
+      final isDeleted = (row['is_deleted'] as int? ?? 0) == 1;
+      final remoteId = (row['remote_id'] as String?) ?? _uuid.v4();
+      final updatedAt = (row['updated_at'] as String?) ??
+          DateTime.now().toUtc().toIso8601String();
+      var remotePath = row['remote_path'] as String?;
+
+      if (!isDeleted && (remotePath == null || remotePath.isEmpty)) {
+        final rawBytes = row['content_bytes'];
+        final bytes = rawBytes is Uint8List
+            ? rawBytes
+            : (rawBytes is List<int> ? Uint8List.fromList(rawBytes) : null);
+        if (bytes != null && bytes.isNotEmpty) {
+          remotePath = await backupDocumentIfReady(
+            bytes: bytes,
+            fileName: (row['file_name'] as String?) ?? 'document',
+          );
+        }
+      }
+
+      await _gateway.upsertRow('subject_documents', {
+        'id': remoteId,
+        'user_id': userId,
+        'subject_id': subjectRemoteId,
+        'file_name': row['file_name'],
+        'file_ext': row['file_ext'],
+        'file_size': row['file_size'],
+        'notes_text': row['notes_text'],
+        'summary_text': row['summary_text'],
+        'remote_path': remotePath,
+        'created_at': (row['created_at'] as String?) ?? updatedAt,
+        'updated_at': updatedAt,
+        'deleted_at': isDeleted ? updatedAt : null,
+      });
+
+      if (isDeleted) {
+        await _database.purgeLocalRow('subject_documents', localId);
+      } else {
+        await _database.markSubjectDocumentSynced(
+          localId: localId,
+          remoteId: remoteId,
+          updatedAt: updatedAt,
+          remotePath: remotePath,
+        );
+      }
+      count++;
+    }
+    return count;
+  }
+
+  Future<int> _pullSubjectDocuments(String userId) async {
+    final rows = await _gateway.fetchRows('subject_documents', userId);
+    for (final remote in rows) {
+      final remoteId = remote['id'] as String?;
+      final remotePath = remote['remote_path'] as String?;
+      final deletedAt = remote['deleted_at'] as String?;
+
+      Uint8List? downloadedBytes;
+      if (deletedAt == null &&
+          remoteId != null &&
+          remotePath != null &&
+          remotePath.isNotEmpty) {
+        final existing =
+            await _database.getSubjectDocumentByRemoteId(remoteId);
+        final hasLocalBytes = existing?['content_bytes'] != null;
+        if (!hasLocalBytes) {
+          downloadedBytes = await _gateway.downloadFile(
+            bucket: SupabaseConfig.studyMaterialsBucket,
+            objectPath: remotePath,
+          );
+        }
+      }
+
+      await _database.upsertSubjectDocumentFromRemote(
+        remote,
+        downloadedBytes: downloadedBytes,
+      );
     }
     return rows.length;
   }

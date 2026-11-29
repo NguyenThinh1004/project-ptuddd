@@ -15,6 +15,7 @@ import 'package:mobile/services/pomodoro_database_helper.dart';
 import 'package:mobile/services/pronunciation_service.dart';
 import 'package:mobile/services/sm2_service.dart';
 import 'package:mobile/views/flashcards/ai_flashcards_screen.dart';
+import 'package:mobile/views/flashcards/flashcard_deck_screen.dart';
 import 'package:mobile/views/pronunciation/pronunciation_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -114,6 +115,7 @@ class _InMemoryFlashcardRepo implements FlashcardRepository {
     const FlashcardCategory(id: 1, name: 'Tiếng Anh', cardCount: 0),
   ];
   final List<StudyFlashcard> savedCards = [];
+  final List<SubjectDocument> documents = [];
 
   @override
   Future<int> createCard({
@@ -187,6 +189,67 @@ class _InMemoryFlashcardRepo implements FlashcardRepository {
     String? ipa,
     String? example,
   }) async {}
+
+  @override
+  Future<List<SubjectDocument>> getDocuments(int subjectId) async =>
+      documents.where((d) => d.subjectId == subjectId).toList();
+
+  @override
+  Future<int> saveDocument({
+    required int subjectId,
+    required String fileName,
+    String fileExt = '',
+    int fileSize = 0,
+    Uint8List? contentBytes,
+    String notesText = '',
+    String? summaryText,
+    String? remotePath,
+  }) async {
+    final docId = documents.length + 1;
+    documents.insert(
+      0,
+      SubjectDocument(
+        id: docId,
+        subjectId: subjectId,
+        fileName: fileName,
+        fileExt: fileExt,
+        fileSize: fileSize,
+        contentBytes: contentBytes,
+        notesText: notesText,
+        summaryText: summaryText,
+        remotePath: remotePath,
+        createdAt: DateTime(2026, 11, 30),
+      ),
+    );
+    return docId;
+  }
+
+  @override
+  Future<void> deleteDocument(int documentId) async {
+    documents.removeWhere((d) => d.id == documentId);
+  }
+
+  @override
+  Future<void> updateDocumentSummary({
+    required int documentId,
+    required String summaryText,
+  }) async {
+    final idx = documents.indexWhere((d) => d.id == documentId);
+    if (idx < 0) return;
+    final old = documents[idx];
+    documents[idx] = SubjectDocument(
+      id: old.id,
+      subjectId: old.subjectId,
+      fileName: old.fileName,
+      fileExt: old.fileExt,
+      fileSize: old.fileSize,
+      contentBytes: old.contentBytes,
+      notesText: old.notesText,
+      summaryText: summaryText,
+      remotePath: old.remotePath,
+      createdAt: old.createdAt,
+    );
+  }
 }
 
 void main() {
@@ -482,6 +545,120 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.savedCards, hasLength(1));
       expect(repo.savedCards.single.front, 'Pomodoro');
+    });
+
+    testWidgets(
+        'FlashcardDeckScreen stores documents and uses them with text for AI flashcards',
+        (tester) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8000'));
+      dio.httpClientAdapter = _MockDioAdapter((options, _) async {
+        return _jsonResponse({
+          'summary': 'Tom tat tai lieu PDF: Spaced repetition.',
+          'key_points': ['On tap ngat quang'],
+          'flashcards': [
+            {
+              'front': 'SM-2',
+              'back': 'Thuat toan lap lai ngat quang',
+              'ipa': null,
+            }
+          ],
+          'quiz': [
+            {
+              'question': 'SM-2 dung de lam gi?',
+              'options': ['On tap', 'Nghe nhac', 'Ve tranh', 'Choigame'],
+              'correct_option': 'A',
+              'correct_index': 0,
+              'explanation': 'SM-2 toi uu lich on tap.',
+            }
+          ],
+          'source_char_count': 42,
+          'used_fallback_parser': false,
+          'model': 'gemini-3.8-flash',
+        });
+      });
+
+      final api = ApiService(dio: dio, accessToken: 'valid_jwt');
+      final repo = _InMemoryFlashcardRepo();
+      final tts = _FakeTtsService();
+
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthProvider(apiService: api)),
+          ],
+          child: MaterialApp(
+            home: FlashcardDeckScreen(
+              category: repo.categories.first,
+              repository: repo,
+              initialTabIndex: 1,
+              apiService: api,
+              ttsService: tts,
+              documentPicker: () async => PickedDocumentData(
+                fileName: 'lecture_sm2.pdf',
+                bytes: Uint8List.fromList([37, 80, 68, 70]),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Lưu tài liệu vào kho môn học
+      await tester.tap(find.text('Lưu tài liệu'));
+      await tester.pumpAndSettle();
+      // Đóng SnackBar nếu đang che vùng thao tác phía dưới
+      ScaffoldMessenger.of(
+        tester.element(find.byType(SubjectDocumentsAiView)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+      expect(repo.documents, hasLength(1));
+      expect(repo.documents.single.fileName, 'lecture_sm2.pdf');
+      expect(find.text('Kho tài liệu Tiếng Anh (1)'), findsOneWidget);
+
+      // Kết hợp thêm văn bản + file đã lưu để AI tạo thẻ và quiz
+      final verticalScrollable = find
+          .descendant(
+            of: find.byType(SubjectDocumentsAiView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.byType(TextField).first,
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Chu thich them ve SM-2 de AI tao the chinh xac hon.',
+      );
+      final generateBtn = find.text('Tạo tóm tắt, Flashcards & Quiz');
+      await tester.scrollUntilVisible(
+        generateBtn,
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.drag(verticalScrollable, const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tester.tap(generateBtn);
+      await tester.pumpAndSettle();
+
+      final saveBtn = find.text('Lưu tất cả thẻ vào môn Tiếng Anh');
+      await tester.scrollUntilVisible(
+        saveBtn,
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.ensureVisible(saveBtn);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tom tat tai lieu PDF'), findsWidgets);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+      expect(repo.savedCards, hasLength(1));
+      expect(repo.savedCards.single.front, 'SM-2');
     });
 
     test('PomodoroRecord maps cleanly to DatabaseHelper v4 pomodoro_sessions schema',

@@ -149,7 +149,42 @@ create policy "daily_habits_owner_all"
   with check (auth.uid() = user_id);
 
 -- =============================================================================
--- 5. SUPABASE STORAGE: PRIVATE BUCKET 'study-materials'
+-- 5. BẢNG SUBJECT_DOCUMENTS (Kho tài liệu môn học)
+-- =============================================================================
+create table if not exists public.subject_documents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_id uuid not null references public.subjects(id) on delete cascade,
+  file_name text not null,
+  file_ext text not null default '',
+  file_size integer not null default 0,
+  notes_text text not null default '',
+  summary_text text,
+  remote_path text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  deleted_at timestamptz
+);
+
+create index if not exists idx_subject_documents_user_subject
+  on public.subject_documents(user_id, subject_id);
+
+drop trigger if exists trg_subject_documents_updated_at on public.subject_documents;
+create trigger trg_subject_documents_updated_at
+  before update on public.subject_documents
+  for each row execute function public.set_updated_at();
+
+alter table public.subject_documents enable row level security;
+
+drop policy if exists "subject_documents_owner_all" on public.subject_documents;
+create policy "subject_documents_owner_all"
+  on public.subject_documents
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- =============================================================================
+-- 6. SUPABASE STORAGE: PRIVATE BUCKET 'study-materials'
 -- =============================================================================
 insert into storage.buckets (id, name, public)
 values ('study-materials', 'study-materials', false)

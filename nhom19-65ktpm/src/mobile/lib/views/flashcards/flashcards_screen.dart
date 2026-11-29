@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../services/flashcard_repository.dart';
-import 'ai_flashcards_screen.dart';
 import 'flashcard_deck_screen.dart';
 import 'flashcard_quiz_screen.dart';
 import 'flashcard_review_screen.dart';
@@ -104,12 +103,16 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
     }
   }
 
-  Future<void> _openDeck(FlashcardCategory category) async {
+  Future<void> _openDeck(
+    FlashcardCategory category, {
+    int initialTabIndex = 0,
+  }) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => FlashcardDeckScreen(
           category: category,
           repository: _repository,
+          initialTabIndex: initialTabIndex,
         ),
       ),
     );
@@ -157,28 +160,6 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
           'Flashcards 3D & Quiz',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'AI Tạo Flashcard & Quiz',
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => AiFlashcardsScreen(
-                    categories: _categories,
-                    repository: _repository,
-                  ),
-                ),
-              );
-              if (mounted) await _loadCategories();
-            },
-            icon: const Icon(Icons.auto_awesome_rounded),
-          ),
-          IconButton(
-            tooltip: 'Tạo môn học',
-            onPressed: () => _showCategoryDialog(),
-            icon: const Icon(Icons.create_new_folder_outlined),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadCategories,
@@ -186,7 +167,7 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
           children: [
             Text(
-              'Chọn một môn học để quản lý thẻ, ôn tập theo SM-2 hoặc làm quiz.',
+              'Chạm vào môn học để vào trang chính, quản lý thẻ, lưu tài liệu & dùng AI.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -224,95 +205,109 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       color: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openDeck(category),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      Icons.auto_stories_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.auto_stories_rounded,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        category.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          category.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
+                        Text(
+                          '${category.cardCount} thẻ · ${category.documentCount} tài liệu',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Quản lý môn học',
+                    onSelected: (action) {
+                      if (action == 'rename') {
+                        _showCategoryDialog(category: category);
+                      } else if (action == 'delete') {
+                        _deleteCategory(category);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Text('Đổi tên'),
                       ),
-                      Text(
-                        '${category.cardCount} thẻ trong bộ',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Xóa môn học'),
                       ),
                     ],
                   ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Quản lý môn học',
-                  onSelected: (action) {
-                    if (action == 'rename') {
-                      _showCategoryDialog(category: category);
-                    } else if (action == 'delete') {
-                      _deleteCategory(category);
-                    }
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'rename',
-                      child: Text('Đổi tên'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _openDeck(category, initialTabIndex: 1),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.folder_copy_outlined, size: 16),
+                      label: const _SingleLineButtonLabel('Tài liệu'),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Xóa môn học'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: category.cardCount == 0
+                          ? null
+                          : () => _openReview(category),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.style_rounded, size: 16),
+                      label: const _SingleLineButtonLabel('Ôn tập'),
                     ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _openDeck(category),
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: const Text('Quản lý thẻ'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: category.cardCount == 0
-                      ? null
-                      : () => _openReview(category),
-                  icon: const Icon(Icons.style_rounded, size: 18),
-                  label: const Text('Ôn tập'),
-                ),
-                FilledButton.icon(
-                  onPressed:
-                      category.cardCount < 4 ? null : () => _openQuiz(category),
-                  icon: const Icon(Icons.quiz_rounded, size: 18),
-                  label: const Text('Làm Quiz'),
-                ),
-              ],
-            ),
-          ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: category.cardCount < 4
+                          ? null
+                          : () => _openQuiz(category),
+                      style: _compactCardButtonStyle,
+                      icon: const Icon(Icons.quiz_rounded, size: 16),
+                      label: const _SingleLineButtonLabel('Làm Quiz'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -423,6 +418,30 @@ class _CategoryFormDialogState extends State<_CategoryFormDialog> {
           child: const Text('Lưu'),
         ),
       ],
+    );
+  }
+}
+
+final ButtonStyle _compactCardButtonStyle = FilledButton.styleFrom(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+  minimumSize: const Size(0, 40),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
+
+class _SingleLineButtonLabel extends StatelessWidget {
+  const _SingleLineButtonLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
   }
 }

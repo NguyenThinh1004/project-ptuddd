@@ -1,316 +1,161 @@
-# TỔNG HỢP HỆ THỐNG ỨNG DỤNG FLUTTER & ĐỀ CƯƠNG ĐỒ ÁN CUỐI KỲ
-
-> **Tài liệu trung tâm:** Tổng hợp phân tích các dự án hiện có tại `d:\Code\Flutter\projects` và Đề cương chi tiết phát triển đồ án tốt nghiệp / đồ án môn học: **Ứng dụng Hỗ trợ Học tập Thông minh & Rèn luyện Kỷ luật tích hợp Trí tuệ Nhân tạo (StudyMate AI)** mở rộng từ EnglishSpeech AI.
-
----
-
-## 📑 MỤC LỤC TỔNG THỂ
-
-- [PHẦN I: TỔNG HỢP & PHÂN TÍCH HỆ THỐNG ỨNG DỤNG ĐÃ THIẾT KẾ](#phần-i-tổng-hợp--phân-tích-hệ-thống-ứng-dụng-đã-thiết-kế)
-  - [1. Bảng Tổng Hợp Nhanh Hệ Sinh Thái Ứng Dụng](#1-bảng-tổng-hợp-nhanh-hệ-sinh-thái-ứng-dụng)
-  - [2. Phân Tích Chi Tiết Từng Ứng Dụng](#2-phân-tích-chi-tiết-từng-ứng-dụng)
-    - [2.1. Cashew — Quản Lý Tài Chính & Ngân Sách](#21-cashew--quản-lý-tài-chính--ngân-sách-cá-nhân)
-    - [2.2. Daily You — Nhật Ký & Lưu Giữ Khoảnh Khắc](#22-daily-you--nhật-ký--lưu-giữ-khoảnh-khắc-đời-sống)
-    - [2.3. Document Management — Quản Lý & Mượn Trả Tài Liệu Học Tập](#23-document-management--quản-lý--mượn-trả-tài-liệu-học-tập)
-    - [2.4. EnglishSpeech AI — Luyện Phát Âm AI & Kỷ Luật Học Tập](#24-englishspeech-ai--luyện-phát-âm-ai--kỷ-luật-học-tập)
-    - [2.5. Personal (Habit Tracker) — Rèn Luyện Kỷ Luật Bản Thân](#25-personal-habit-tracker--rèn-luyện-kỷ-luật-bản-thân)
-    - [2.6. flutter_application_1 — Hồ Sơ Năng Lực Cá Nhân (Portfolio)](#26-flutter_application_1--hồ-sơ-năng-lực-cá-nhân-portfolio)
-    - [2.7. Project-Group19 — Khung Quản Trị Dự Án & CI/CD Nhóm 19](#27-project-group19--khung-quản-trị-dự-án--cicd-nhóm-19)
-  - [3. Đánh Giá Năng Lực Kỹ Thuật Đạt Được](#3-đánh-giá-năng-lực-kỹ-thuật-đạt-được)
-- [PHẦN II: ĐỀ CƯƠNG CHI TIẾT ĐỒ ÁN CUỐI KỲ (STUDYMATE AI)](#phần-ii-đề-cương-chi-tiết-đồ-án-cuối-kỳ-studymate-ai)
-  - [1. Thông Tin Chung & Lý Do Chọn Đề Tài](#1-thông-tin-chung--lý-do-chọn-đề-tài)
-  - [2. Mục Tiêu Nghiên Cứu & Phát Triển](#2-mục-tiêu-nghiên-cứu--phát-triển)
-  - [3. Phạm Vi & Giới Hạn Đề Tài](#3-phạm-vi--giới-hạn-đề-tài)
-  - [4. Phân Hệ & Chức Năng Chính](#4-phân-hệ--chức-năng-chính)
-  - [5. Kiến Trúc Hệ Thống & Công Nghệ Áp Dụng](#5-kiến-trúc-hệ-thống--công-nghệ-áp-dụng)
-  - [6. Kế Hoạch Thực Hiện Chi Tiết (Roadmap 12 Tuần)](#6-kế-hoạch-thực-hiện-chi-tiết-roadmap-12-tuần)
-  - [7. Điểm Sáng Đồ Án & Tiêu Chí Nghiệm Thu](#7-điểm-sáng-đồ-án--tiêu-chí-nghiệm-thu)
-
----
-
-# PHẦN I: TỔNG HỢP & PHÂN TÍCH HỆ THỐNG ỨNG DỤNG ĐÃ THIẾT KẾ
-
----
-
-## 1. Bảng Tổng Hợp Nhanh Hệ Sinh Thái Ứng Dụng
-
-| STT | Thư mục | Tên ứng dụng | Lĩnh vực / Mục đích | Kiến trúc & Công nghệ chính | Trạng thái |
-| :---: | :--- | :--- | :--- | :--- | :---: |
-| **1** | [Cashew](file:///d:/Code/Flutter/projects/Cashew) | **Cashew** | Quản lý tài chính cá nhân, ngân sách, hóa đơn | Flutter 3.x, Provider, Firebase Auth/Core, Home Widget, SQLite | Hoàn thiện (v5.4.3) |
-| **2** | [Daily-you](file:///d:/Code/Flutter/projects/Daily-you) | **Daily You** | Nhật ký cá nhân, ghi âm giọng nói, bảo mật dữ liệu | Flutter 3.x, Provider, SQLite, Markdown Widget, Just Audio, SAF | Hoàn thiện (v3.7.0) |
-| **3** | [Document-Management](file:///d:/Code/Flutter/projects/Document-Management) | **Document Management** | Số hóa, chia sẻ & mượn trả tài liệu học thuật | Clean Architecture, Supabase (PostgreSQL, Storage), Firebase FCM | Hoàn thiện (v1.0.0) |
-| **4** | [EnglishSpeech](file:///d:/Code/Flutter/projects/EnglishSpeech) | **EnglishSpeech AI** | Phân tích phát âm AI & duy trì chuỗi kỷ luật học | Fullstack: Flutter (Client) + FastAPI, NLTK CMUDict (Backend) | Hoàn thiện (v1.0.0) |
-| **5** | [Personal](file:///d:/Code/Flutter/projects/Personal) | **Habit Tracker** | Theo dõi thói quen, biểu đồ phân tích kỷ luật | Material 3, Provider, SQLite (sqflite), Custom Charts & Heatmap | Hoàn thiện (100%) |
-| **6** | [flutter_application_1](file:///d:/Code/Flutter/projects/flutter_application_1) | **Personal Portfolio** | CV tương tác giới thiệu năng lực lập trình viên | Flutter Material 3, URL Launcher, Responsive Cards Layout | Hoàn thiện (v1.0.0) |
-| **7** | [Project-Group19](file:///d:/Code/Flutter/projects/Project-Group19) | **Group 19 Framework** | Quy chuẩn cộng tác nhóm, CI/CD tự động | GitHub Actions (`pr-checks.yml`), Git Flow, PR Templates | Nền tảng / Chuẩn hóa |
-
----
-
-## 2. Phân Tích Chi Tiết Từng Ứng Dụng
-
-### 2.1. Cashew — Quản Lý Tài Chính & Ngân Sách Cá Nhân
-* **Vị trí mã nguồn:** [Cashew/Cashew/budget](file:///d:/Code/Flutter/projects/Cashew/Cashew/budget) (Phiên bản `5.4.3+416`)
-* **Mô tả:** Ứng dụng quản lý dòng tiền và kế hoạch tài chính toàn diện, hỗ trợ đa nền tảng (Android, iOS, Web).
-* **Tính năng nổi bật:**
-  - **Quản lý đa tài khoản & ví:** Thiết lập không giới hạn số lượng ví tiền mặt, thẻ ngân hàng, tài khoản đầu tư (`accountsPage.dart`, `addWalletPage.dart`).
-  - **Phân bổ ngân sách & Mục tiêu:** Lập hạn mức chi tiêu định kỳ (`budgetPage.dart`), theo dõi mục tiêu tiết kiệm (`addObjectivePage.dart`).
-  - **Tự động hóa giao dịch:** Phân tích giao dịch tự động qua mẫu email ngân hàng (`autoTransactionsPageEmail.dart`).
-  - **Tiện ích mở rộng:** Công cụ chia hóa đơn nhóm (`billSplitter.dart`), hỗ trợ Widget màn hình chính (`home_widget`).
-* **Công nghệ:** Provider, Firebase Auth & Core, SharedPreferences, SQLite.
-
----
-
-### 2.2. Daily You — Nhật Ký & Lưu Giữ Khoảnh Khắc Đời Sống
-* **Vị trí mã nguồn:** [Daily-you/Daily_You_Mobile](file:///d:/Code/Flutter/projects/Daily-you/Daily_You_Mobile) (Phiên bản `3.7.0+3007000`)
-* **Khẩu hiệu:** *"Every day is worth remembering..."* (Phát hành F-Droid, IzzyOnDroid).
-* **Tính năng nổi bật:**
-  - **Soạn thảo Markdown toàn màn hình:** Hỗ trợ định dạng văn bản giàu tính năng (`full_screen_text_editor_page.dart`, `markdown_widget`).
-  - **Nhật ký âm thanh:** Thu âm giọng nói trực tiếp và phát lại mượt mà (`audio_recorder_page.dart`, `just_audio`).
-  - **Bộ sưu tập ảnh & Timeline:** Quản lý ảnh đính kèm (`gallery_page.dart`), xem lại theo dòng thời gian (`entry_timeline_page.dart`).
-  - **Bảo mật & Quyền riêng tư:** Mã hóa dữ liệu độc lập (`backup_crypto`), sao lưu tệp qua SAF (`saf_transfer`).
-* **Công nghệ:** Provider, SQLite, Just Audio, Markdown Widget, Storage Access Framework.
-
----
-
-### 2.3. Document Management — Quản Lý & Mượn Trả Tài Liệu Học Tập
-* **Vị trí mã nguồn:** [Document-Management/Document-Management-Mobile](file:///d:/Code/Flutter/projects/Document-Management/Document-Management-Mobile) (Phiên bản `1.0.0+1`)
-* **Mô tả:** Nền tảng số hóa, quản lý và kết nối mượn trả tài liệu học tập dành cho sinh viên.
-* **Tính năng nổi bật:**
-  - **Clean Architecture:** Phân tầng nghiêm ngặt (`presentation`, `domain`, `data`, `application`).
-  - **Lưu trữ đám mây Supabase:** Quản trị dữ liệu PostgreSQL và tệp đính kèm tài liệu trên private Supabase Storage.
-  - **Bản đồ vị trí vật lý:** Tích hợp OpenStreetMap định vị vị trí tủ sách, phòng học lưu trữ tài liệu.
-  - **Cộng đồng học thuật:** Đăng ký sở thích tag, gợi ý tài liệu, gửi/duyệt/từ chối yêu cầu mượn sách.
-  - **Thông báo đa nền tảng:** Push Notification qua Firebase Cloud Messaging (FCM).
-* **Công nghệ:** Clean Architecture, Supabase Client, Firebase Auth (Google Sign-In), FCM.
-
----
-
-### 2.4. EnglishSpeech AI — Luyện Phát Âm AI & Kỷ Luật Học Tập
-* **Vị trí mã nguồn:** [EnglishSpeech](file:///d:/Code/Flutter/projects/EnglishSpeech) ([mobile](file:///d:/Code/Flutter/projects/EnglishSpeech/mobile) & [backend](file:///d:/Code/Flutter/projects/EnglishSpeech/backend))
-* **Mô tả:** Hệ thống Fullstack tích hợp AI hỗ trợ người học cải thiện phát âm tiếng Anh chuẩn quốc tế song hành cùng rèn luyện kỷ luật học tập.
-* **Tính năng nổi bật:**
-  - **AI Chấm điểm phát âm âm vị:** Thu âm giọng nói, đối chiếu âm vị với từ điển quốc tế **NLTK CMUDict (Arpabet/IPA)**, chấm điểm 0–100% kèm highlight đổi màu từng từ: Xanh lá (chuẩn), Cam (gần đúng), Đỏ (sai âm).
-  - **Text-To-Speech (TTS):** Phát âm mẫu giọng bản xứ chuẩn.
-  - **Kỷ luật học tập:** Chuỗi ngày liên tục (**Streak 🔥**), vòng tròn mục tiêu ngày (**Daily Goal Progress Ring**), thông báo nhắc nhở offline.
-* **Công nghệ:** Flutter (Provider, HTTP, Shared Preferences) + Python 3.12 (FastAPI, NLTK CMUDict, Speech Recognition).
-
----
-
-### 2.5. Personal (Habit Tracker) — Rèn Luyện Kỷ Luật Bản Thân
-* **Vị trí mã nguồn:** [Personal](file:///d:/Code/Flutter/projects/Personal) | [Báo cáo chi tiết](file:///d:/Code/Flutter/projects/Personal/BAO_CAO_DU_AN.md)
-* **Mô tả:** Ứng dụng di động chuyên sâu về theo dõi thói quen hằng ngày nhằm rèn luyện kỷ luật bản thân, hoàn thiện 100% chuẩn Material 3.
-* **Tính năng nổi bật:**
-  - **Quản lý thói quen toàn diện (CRUD):** Tùy chỉnh chu kỳ (Hàng ngày, T2–T6, Cuối tuần, thứ cụ thể), icon, màu sắc, hẹn giờ nhắc nhở (`TimePicker`).
-  - **Check-in trực quan:** Checkmark hoạt họa bo tròn, dải chọn ngày (`DateSelectorStrip`), cập nhật tiến độ real-time.
-  - **Phân tích 3 chiều:** Tab Ngày (tỷ lệ & danh ngôn tạo cảm hứng), Tab Tuần (biểu đồ cột 7 ngày `WeeklyBarChart`), Tab Tháng (bản đồ nhiệt `MonthlyHeatGrid` 30 ngày).
-  - **Lưu trữ SQLite cục bộ:** Hoạt động offline hoàn hảo, tự động gieo dữ liệu mẫu ban đầu, hỗ trợ Light/Dark Theme.
-* **Công nghệ:** Flutter Material 3, Provider, SQLite (`sqflite`).
-
----
-
-### 2.6. flutter_application_1 — Hồ Sơ Năng Lực Cá Nhân (Portfolio)
-* **Vị trí mã nguồn:** [flutter_application_1](file:///d:/Code/Flutter/projects/flutter_application_1)
-* **Mô tả:** Ứng dụng di động Interactive CV / Portfolio của lập trình viên **Nguyễn Văn Thịnh**.
-* **Tính năng nổi bật:**
-  - Nhận diện thương hiệu cá nhân với tone màu xanh công nghệ cao (`#2D5B9E`).
-  - Trưng bày bộ kỹ năng chuyên môn (Flutter, Dart, Mobile UI/UX), kinh nghiệm làm việc và các dự án thực tế tiêu biểu.
-  - Nút tương tác nhanh (`url_launcher`) kết nối trực tiếp đến GitHub, Email và số điện thoại.
-
----
-
-### 2.7. Project-Group19 — Khung Quản Trị Dự Án & CI/CD Nhóm 19
-* **Vị trí mã nguồn:** [Project-Group19/Mobile-Project-Group19](file:///d:/Code/Flutter/projects/Project-Group19/Mobile-Project-Group19)
-* **Mô tả:** Khung lưu trữ chuẩn hóa quy trình phát triển phần mềm di động nhóm (Nguyễn Văn Thịnh làm Trưởng nhóm).
-* **Tính năng nổi bật:**
-  - Tự động hóa CI/CD với GitHub Actions `pr-checks.yml` (`flutter analyze`, `dart format`, `flutter test`).
-  - Chuẩn mực cộng tác: Phân chia nhánh Git Flow, mẫu xét duyệt `PULL_REQUEST_TEMPLATE.md`, hướng dẫn đóng góp `CONTRIBUTING.md`.
-  - Ma trận phân công trách nhiệm rõ ràng (Quản lý repo, Thiết kế UI/UX, Lập trình ứng dụng, Kiểm thử & Tài liệu).
-
----
-
-## 3. Đánh Giá Năng Lực Kỹ Thuật Đạt Được
-
-1. **Kiến trúc phần mềm vững vàng:** Vận dụng linh hoạt từ **Clean Architecture** đa tầng (Domain, Data, Presentation) đến **Provider Pattern** tinh gọn.
-2. **Kỹ năng thiết kế UI/UX hiện đại:** Thiết kế chuẩn **Material 3**, xây dựng biểu đồ cột, bản đồ nhiệt (Heatmap), hoạt họa tương tác và hỗ trợ đa chủ đề (Light/Dark).
-3. **Chiến lược dữ liệu Hybrid linh hoạt:** Kết hợp hoàn hảo giữa lưu trữ cục bộ offline-first (SQLite, SharedPreferences, SAF) và lưu trữ đám mây (Supabase PostgreSQL, Supabase Storage, Firebase).
-4. **Tích hợp liên ngành (Fullstack & AI):** Làm chủ kỹ thuật kết nối giữa client Flutter và backend microservice Python FastAPI xử lý âm thanh/ngôn ngữ.
-5. **Kỹ năng DevOps chuyên nghiệp:** Thiết lập kiểm thử tự động CI/CD và quản lý mã nguồn nhóm theo quy chuẩn phát triển phần mềm chuẩn mực.
-
----
-
-# PHẦN II: ĐỀ CƯƠNG CHI TIẾT ĐỒ ÁN CUỐI KỲ (STUDYMATE AI)
+# ĐẶC TẢ DỰ ÁN STUDYMATE AI (NHÓM 19 — 65KTPM)
 
 * **Tên đề tài tiếng Việt:** Nghiên cứu và xây dựng ứng dụng di động hỗ trợ học tập thông minh và rèn luyện kỷ luật cá nhân tích hợp Trí tuệ Nhân tạo.
 * **Tên đề tài tiếng Anh:** *Development of an AI-Powered Mobile Learning Assistant and Study Discipline Tracking Application.*
-* **Tên ứng dụng dự kiến:** **StudyMate AI** *(hoặc OmniLearn AI)*
-* **Loại đề tài:** Đồ án tốt nghiệp / Đồ án cuối kỳ chuyên ngành Công nghệ Thông tin - Kỹ thuật Phần mềm.
+* **Tên ứng dụng:** **StudyMate AI**
+* **Loại đề tài:** Đồ án môn học Phát triển Ứng dụng Di động — Lớp 65KTPM (Nhóm 19).
 
 ---
 
-## 1. Thông Tin Chung & Lý Do Chọn Đề Tài
+## 1. Lý Do Chọn Đề Tài & Giá Trị Cốt Lõi
 
 ### 1.1. Thực trạng & Nhu cầu thực tế
-* **Sự phân tán trong học tập:** Người học hiện nay phải sử dụng rời rạc nhiều công cụ: học ngoại ngữ một app, bấm giờ tập trung một app, quản lý tài liệu một nơi, và theo dõi thói quen ở nơi khác.
-* **Thiếu tính kỷ luật & Bỏ dở giữa chừng:** Rào cản lớn nhất của người tự học không phải là thiếu tài liệu mà là thiếu động lực duy trì thói quen học tập đều đặn và không có công cụ định lượng tiến bộ trực quan.
-* **Tiềm năng chưa khai phá của AI trong học sâu:** Trí tuệ Nhân tạo hiện nay phần lớn chỉ dừng ở chatbot chung chung, chưa được tích hợp có cấu trúc vào toàn bộ chu trình học tập: từ luyện tập phát âm, tự động sinh thẻ ghi nhớ (Flashcards) theo phương pháp Spaced Repetition, sinh đề trắc nghiệm đến đo lường mức độ tập trung.
+* **Sự phân tán công cụ:** Người học thường phải dùng nhiều ứng dụng rời rạc: một app bấm giờ tập trung, một app quản lý thẻ ghi nhớ, một công cụ tóm tắt tài liệu và một nơi khác để luyện phát âm.
+* **Thiếu tính kỷ luật & theo dõi tiến độ:** Người tự học dễ bỏ dở khi không có công cụ trực quan hóa thói quen hằng ngày (chuỗi ngày liên tục, mục tiêu phút học mỗi ngày, lịch sử tập trung).
+* **Nhu cầu tích hợp AI có cấu trúc:** Thay vì chỉ hỏi đáp chung chung, AI cần chuyển đổi trực tiếp tài liệu bài giảng thành bản tóm tắt, Flashcards ôn tập theo SM-2 và câu hỏi trắc nghiệm Quiz để học và ôn lại ngay.
 
-### 1.2. Hướng tiếp cận & Giá trị cốt lõi
-Đề tài kế thừa nền tảng vững chắc của **EnglishSpeech AI** (phân tích phát âm âm vị và chuỗi ngày học) kết hợp mô đun thống kê từ **Personal (Habit Tracker)** và ý tưởng quản trị tài liệu từ **Document Management** để tạo ra một **Trợ lý Học tập Thông minh Đa Năng**:
-1. Giữ vững thế mạnh **AI luyện phát âm âm vị chuẩn quốc tế** cho học ngôn ngữ.
-2. Mở rộng tính năng **AI trợ lý học tập đa môn**: Tự động đọc tài liệu bài giảng, tóm tắt ý chính, tự động sinh bộ câu hỏi Flashcards & Quiz.
-3. Tích hợp sâu **Động cơ Kỷ luật (Discipline Engine)**: Đồng hồ tập trung Pomodoro, chuỗi ngày liên tiếp (**Streak 🔥**), bản đồ nhiệt độ học tập (**Heatmap**) và hệ thống thông báo nội bộ.
-
----
-
-## 2. Mục Tiêu Nghiên Cứu & Phát Triển
-
-### 2.1. Mục tiêu tổng quát
-Xây dựng hoàn chỉnh một ứng dụng di động đa nền tảng kết hợp hệ thống Backend AI giúp người học nâng cao hiệu suất tiếp thu kiến thức, cá nhân hóa lộ trình ôn tập và duy trì thói quen học tập bền vững mỗi ngày.
-
-### 2.2. Mục tiêu cụ thể
-* **Về mặt Khoa học & AI:**
-  - Ứng dụng xử lý tín hiệu âm thanh và phân tích âm vị (Phoneme Alignment) với từ điển NLTK CMUDict/IPA để chấm điểm phát âm 0–100%.
-  - Ứng dụng LLM (Large Language Model) để trích xuất tri thức: tóm tắt văn bản tài liệu, sinh thẻ ghi nhớ (Flashcard) và câu hỏi ôn tập tự động.
-  - Tích hợp thuật toán lặp lại ngắt quãng (**Spaced Repetition - Leitner/SM-2**) giúp tối ưu khả năng ghi nhớ dài hạn.
-* **Về mặt Ứng dụng & Kỹ thuật:**
-  - Xây dựng ứng dụng di động chuẩn **Material 3** mượt mà bằng **Flutter**, kiến trúc rõ ràng (Provider / Clean Architecture).
-  - Xây dựng hệ thống Backend RESTful API tốc độ cao bằng **Python FastAPI**, xác thực bảo mật JWT.
-  - Đồng bộ hóa dữ liệu thời gian thực giữa thiết bị cục bộ (SQLite) và điện toán đám mây (PostgreSQL).
-* **Về mặt Sản phẩm:**
-  - Cung cấp một công cụ học tập thực tế, có thể triển khai chạy thử nghiệm trên thiết bị thật (Android/iOS) và đánh giá độ hài lòng của người dùng.
+### 1.2. Giá trị giải pháp của StudyMate AI
+1. **AI Luyện phát âm âm vị tiếng Anh:** Kết hợp nhận dạng giọng nói offline (`Faster-Whisper`) hoặc STT trên thiết bị với từ điển âm vị **NLTK CMUDict / `g2p-en`** để chấm điểm 0–100% và tô màu từng từ sai/gần đúng/chuẩn.
+2. **AI Trợ lý học tập đa môn:** Cho phép lưu trữ tài liệu môn học (`.txt`, `.md`, `.pdf`, `.docx`) và ghi chú, tự động tóm tắt nội dung và sinh đồng thời bộ **Flashcards 2 mặt** + **Quiz 4 lựa chọn**.
+3. **Động cơ Kỷ luật (Discipline Engine) & Offline-First:** Đồng hồ Pomodoro, chuỗi **Streak 🔥** nhiều cấp độ, **Daily Goal Ring** tùy chỉnh mục tiêu phút học, **Heatmap 30 ngày**, lưu trữ cục bộ SQLite riêng theo từng tài khoản và đồng bộ 2 chiều với Supabase.
 
 ---
 
-## 3. Phạm Vi & Giới Hạn Đề Tài
+## 2. Mục Tiêu & Phạm Vi Hệ Thống
 
-### 3.1. Đối tượng sử dụng
-* Học sinh phổ thông, sinh viên đại học và người tự học có nhu cầu rèn luyện kỹ năng, quản lý việc học đa môn và xây dựng nếp sống kỷ luật.
+### 2.1. Đối tượng sử dụng
+* Học sinh, sinh viên và người tự học có nhu cầu rèn luyện phát âm tiếng Anh, quản lý tài liệu/thẻ nhớ đa môn và duy trì kỷ luật tự học hằng ngày.
 
-### 3.2. Phạm vi chức năng
-* Hỗ trợ học tập đa năng: Học ngôn ngữ (luyện nói/nghe), học kiến thức lý thuyết (tài liệu, thẻ ghi nhớ, trắc nghiệm).
-* Quản lý năng suất: Quản lý môn học, lịch trình, thời gian tập trung (Pomodoro), nhật ký bài học.
+### 2.2. Phạm vi chức năng đã triển khai
+* **Xác thực & Đa giao diện:** Splash Screen, Onboarding 3 bước, Đăng nhập / Đăng ký (Email + Mật khẩu, Google OAuth qua Supabase deep link), hỗ trợ Light Theme & Dark Theme.
+* **Kỷ luật học tập:** Dashboard thống kê Streak, vòng tròn mục tiêu ngày (tùy chỉnh số phút mục tiêu), dải chọn ngày 7 ngày, bản đồ nhiệt 30 ngày, đồng hồ Focus Pomodoro kèm chế độ khóa xao nhãng.
+* **Học tập thông minh & AI:**
+  * Luyện phát âm tiếng Anh (Backend Faster-Whisper + CMUDict/IPA và chế độ On-Device STT + `flutter_tts`).
+  * Quản lý môn học với 3 tab (`Thẻ`, `Tài liệu & AI`, `Quiz`).
+  * Kho lưu tài liệu môn học (`.txt`, `.md`, `.pdf`, `.docx`) và ghi chú, tích hợp AI tạo tóm tắt, Flashcards & Quiz.
+  * Thẻ lật 3D 2 mặt theo thuật toán lặp lại ngắt quãng **SM-2** (`Khó`, `Vừa`, `Dễ`) và bài kiểm tra **Quiz** (sinh từ thẻ nhớ hoặc từ AI).
+* **Lưu trữ & Đồng bộ:** SQLite cục bộ tách riêng theo tài khoản (`studymate_user_<userId>.db`), đồng bộ nền và trước khi đăng xuất lên Supabase PostgreSQL + Storage (`study-materials`).
 
-### 3.3. Giới hạn đề tài (Out of scope)
-* Không xây dựng hệ thống thi trực tuyến tập trung có giám sát chống gian lận (AI Proctoring) quy mô nhà trường.
-* Không tích hợp cổng thanh toán học phí điện tử phức tạp (tập trung 100% vào trải nghiệm học tập và giá trị AI).
+### 2.3. Giới hạn đề tài (Out of scope)
+* Không xây dựng hệ thống thi trực tuyến giám sát chống gian lận (AI Proctoring).
+* Không tích hợp thanh toán trực tuyến hay tính năng mạng xã hội cộng đồng.
 
 ---
 
-## 4. Phân Hệ & Chức Năng Chính
+## 3. Phân Hệ & Kiến Trúc Chức Năng
 
 ```mermaid
 graph TD
-    User["Người học (Mobile App)"]
-    
-    subgraph "Module 1: Không Gian Quản Lý Học Tập"
-        M1_1["Quản lý môn học & Chủ đề"]
-        M1_2["Quản lý & Tải lên tài liệu PDF/Doc/Text"]
-        M1_3["Ghi chú bài học thông minh"]
+    User["Người học (Flutter Mobile App)"]
+
+    subgraph "Phân hệ 1: Xác thực & Giao diện"
+        M1_1["Splash & Onboarding 3 bước"]
+        M1_2["Đăng nhập / Đăng ký Email & Google OAuth"]
+        M1_3["Light / Dark Theme (ThemeProvider)"]
     end
 
-    subgraph "Module 2: Trí Tuệ Nhân Tạo Hỗ Trợ Học Tập"
-        M2_1["Luyện phát âm & Chấm điểm âm vị (Kế thừa)"]
-        M2_2["AI Trợ lý học tập (Q&A bài giảng)"]
-        M2_3["AI Auto Flashcard & Quiz Generator"]
-        M2_4["Thuật toán ghi nhớ ngắt quãng (SM-2)"]
+    subgraph "Phân hệ 2: Kỷ luật & Pomodoro"
+        M2_1["Dashboard: Streak, Daily Goal Ring, Heatmap 30 ngày"]
+        M2_2["Focus Pomodoro (25p / 5p / 15p tùy chỉnh)"]
+        M2_3["Chế độ khóa xao nhãng (Wakelock + Quote)"]
     end
 
-    subgraph "Module 3: Rèn Luyện Kỷ Luật & Năng Suất"
-        M3_1["Đồng hồ tập trung Focus Pomodoro"]
-        M3_2["Chuỗi ngày học liên tục (Streak 🔥)"]
-        M3_3["Vòng tròn mục tiêu ngày (Daily Goal)"]
-        M3_4["Biểu đồ thống kê & Bản đồ nhiệt Heatmap"]
+    subgraph "Phân hệ 3: AI & Học tập thông minh"
+        M3_1["Luyện phát âm AI (Faster-Whisper + CMUDict / On-Device STT)"]
+        M3_2["Môn học 3 tab: Thẻ · Tài liệu & AI · Quiz"]
+        M3_3["Lưu tài liệu (.txt/.md/.pdf/.docx) & Gemini Flashcard/Quiz"]
+        M3_4["Thẻ lật 3D SM-2 & Làm Quiz 4 lựa chọn"]
     end
 
-    subgraph "Module 4: Hệ Thống & Cá Nhân Hóa"
-        M4_1["Xác thực tài khoản (Email, Google)"]
-        M4_2["Thông báo nhắc nhở Offline/Local"]
-        M4_3["Đồng bộ hóa dữ liệu SQLite & Cloud"]
+    subgraph "Phân hệ 4: Dữ liệu Offline-First & Cloud"
+        M4_1["SQLite v7 riêng từng user (5 bảng)"]
+        M4_2["Backend FastAPI (JWT + AI APIs)"]
+        M4_3["Supabase Auth, PostgreSQL RLS & Storage"]
     end
 
     User --> M1_1
     User --> M2_1
     User --> M3_1
-    User --> M4_1
+    M1_2 --> M4_3
+    M3_1 --> M4_2
+    M3_3 --> M4_2
+    M2_2 --> M4_1
+    M3_2 --> M4_1
+    M4_1 <--> M4_3
 ```
 
-### 📌 Phân hệ 1: Quản lý Không gian Học tập (Study Workspace)
-* **Quản lý Môn học/Học phần (Subject Manager):** Tạo các môn học theo kỳ (VD: Tiếng Anh, Lập trình di động, Cấu trúc dữ liệu,...), gắn màu sắc và biểu tượng nhận diện.
-* **Quản lý Tài liệu & Ghi chú (Documents & Notes):** Tải lên tài liệu tham khảo (PDF, văn bản, ảnh ghi chú bài giảng), tổ chức theo từng môn học.
-* **Nhật ký học tập (Study Log):** Đánh dấu nội dung bài học đã tiếp thu hôm nay.
+### Chi tiết các phân hệ đã xây dựng
 
-### 📌 Phân hệ 2: Trợ lý AI & Công cụ Ôn tập Thông minh (Core AI Engine)
-* **AI Speech & Pronunciation Assessment (Kế thừa từ EnglishSpeech AI):**
-  - Ghi âm giọng nói người dùng, phân tích đối chiếu âm vị chi tiết theo chuẩn **NLTK CMUDict (Arpabet/IPA)**.
-  - Chấm điểm phát âm 0–100%, đổi màu từng từ theo mã màu trực quan (Xanh: chuẩn, Cam: gần đúng, Đỏ: sai âm vị).
-  - Tích hợp Text-To-Speech (TTS) nghe mẫu giọng bản xứ chuẩn.
-* **AI Flashcard & Quiz Generator (Mở rộng cho đa môn học):**
-  - Người dùng dán nội dung bài giảng hoặc chọn file tài liệu; AI tự động trích xuất các ý chính để tạo bộ thẻ ghi nhớ (**Flashcards**) hai mặt.
-  - Tự động sinh đề kiểm tra trắc nghiệm 5–10 câu hỏi để tự kiểm tra kiến thức sau mỗi buổi học.
-* **Thuật toán lặp lại ngắt quãng (Spaced Repetition - SM-2):**
-  - Tự động tính toán chu kỳ ôn tập các thẻ ghi nhớ theo độ khó (Hôm nay $\rightarrow$ Sau 1 ngày $\rightarrow$ Sau 3 ngày $\rightarrow$ Sau 7 ngày), tối ưu khả năng ghi nhớ vào trí nhớ dài hạn.
-* **AI Study Chatbot (Gia sư ảo):**
-  - Hỏi đáp trực tiếp về các khái niệm chưa hiểu trong bài học, yêu cầu AI giải thích lại dưới dạng ngôn ngữ đơn giản, trực quan.
+#### 📌 Phân hệ 1: Hệ thống, Tài khoản & Cá nhân hóa (`views/auth/`, `theme/`)
+* **Splash & Onboarding:** Màn hình khởi động hoạt họa và `PageView` 3 bước giới thiệu 3 chức năng cốt lõi.
+* **Xác thực người dùng:** Đăng ký/đăng nhập Email & Mật khẩu qua Supabase Auth (fallback cục bộ khi ngoại tuyến) và **Google OAuth** với Android deep link `com.nhom19.studymateai://login-callback`.
+* **Chế độ sáng/tối:** `ThemeProvider` quản lý `ThemeData` Material 3 đồng bộ toàn ứng dụng.
 
-### 📌 Phân hệ 3: Rèn luyện Kỷ luật & Đo lường Hiệu suất (Discipline Engine)
-* **Focus Pomodoro Timer:**
-  - Đồng hồ bấm giờ học tập 25 phút tập trung + 5 phút nghỉ ngơi (tùy biến linh hoạt).
-  - Chế độ khóa xao nhãng trong lúc bấm giờ để người dùng không rời khỏi màn hình học.
-* **Hệ thống Chuỗi Kỷ luật (Streak 🔥 System):**
-  - Duy trì chuỗi ngày học liên tục không ngắt quãng; hiển thị huy hiệu ngọn lửa sinh động.
-  - Vòng tròn mục tiêu ngày (**Daily Goal Ring**): đếm số phút học tập hoặc số câu phát âm/flashcard đã hoàn thành.
-* **Thống kê & Trực quan hóa dữ liệu học tập:**
-  - Biểu đồ thời gian học 7 ngày gần nhất.
-  - **Bản đồ nhiệt 30 ngày (Monthly Heatmap Grid)** thể hiện mức độ chăm chỉ tương tự phong cách GitHub Contribution.
-* **Nhắc nhở thông minh:**
-  - Lập lịch thông báo cục bộ (**Local Notifications**) theo khung giờ tự học của người dùng mà không cần phụ thuộc mạng Internet.
+#### 📌 Phân hệ 2: Trang chủ Kỷ luật & Đồng hồ Pomodoro (`views/dashboard/`, `views/pomodoro/`)
+* **StreakCard:** Ngọn lửa kỷ luật hiển thị trạng thái theo số ngày streak (`0` ngày xám chưa thắp lửa, `1–2` ngày vàng cam, `3–6` ngày cam ấm, `>= 7` ngày đỏ rực) kèm kỷ lục chuỗi dài nhất.
+* **DailyGoalProgressRing:** Vòng tròn tiến độ học trong ngày, cho phép người dùng chạm để chỉnh mục tiêu phút học hằng ngày (`dailyGoalMinutes`, mặc định 30 phút).
+* **MonthlyHeatmapGrid & DateSelectorStrip:** Bản đồ nhiệt 30 ngày 5 cấp độ màu theo số phút học và dải chọn ngày 7 ngày gần nhất.
+* **PomodoroScreen:** Đếm ngược Focus / Nghỉ ngắn / Nghỉ dài, tùy chỉnh thời lượng và âm báo trong `PomodoroSettingsSheet`, chế độ khóa xao nhãng giữ sáng màn hình (`wakelock_plus`), phát chuông `pomodoro_bell.wav` và tự động lưu phiên học vào SQLite + cập nhật `DisciplineProvider`.
 
-### 📌 Phân hệ 4: Tài khoản & Đồng bộ Đám mây
-* Đăng ký, đăng nhập bảo mật (JWT Authentication).
-* Hỗ trợ chế độ học ngoại tuyến (**Offline-First với SQLite**) và tự động đồng bộ lên máy chủ đám mây khi có kết nối mạng.
+#### 📌 Phân hệ 3: Luyện phát âm AI (`views/pronunciation/`)
+* Thu âm giọng nói (`record`), nghe phát âm chuẩn qua `flutter_tts`.
+* **Chế độ Backend AI (`/api/speech/evaluate`):** Gửi tệp âm thanh & câu mẫu; Backend dùng `PyAV` giải mã, `Faster-Whisper` nhận diện lời nói, `NLTK CMUDict` + `g2p-en` tra âm vị và thuật toán đối chiếu chuỗi (`alignment_service.py`) để chấm điểm 0–100%, phân loại từng từ (`correct` / `warning` / `error`).
+* **Chế độ On-Device STT (`speech_to_text`):** Hoạt động trực tiếp trên thiết bị khi chưa kết nối Backend.
+
+#### 📌 Phân hệ 4: Môn học, Kho tài liệu, AI Study Kit & SM-2 (`views/flashcards/`)
+* **Quản lý môn học (`FlashcardsScreen`):** Chạm vào thẻ môn học để mở trang chính của môn học (`FlashcardDeckScreen`), mỗi môn có 3 nút ngang hàng (`Tài liệu`, `Ôn tập`, `Làm Quiz`) và menu đổi tên/xóa môn học.
+* **Trang chính môn học (`FlashcardDeckScreen` — 3 tab):**
+  1. **`Thẻ`:** Xem, thêm, sửa, xóa Flashcard 2 mặt (`front`, `back`, `ipa`, `example`).
+  2. **`Tài liệu & AI` (`SubjectDocumentsAiView`):** Lưu trữ tài liệu `.txt`, `.md`, `.pdf`, `.docx` và ghi chú văn bản vào kho môn học; dùng văn bản và/hoặc tài liệu đã chọn gọi `/api/ai/generate-flashcards` tạo đồng thời **Tóm tắt bài học**, **Điểm chính**, **Flashcards**, và **Quiz 4 lựa chọn**, đồng thời lưu bản tóm tắt vào tài liệu và đẩy bộ câu hỏi Quiz sang tab `Quiz`.
+  3. **`Quiz` (`FlashcardQuizView`):** Làm trắc nghiệm 4 lựa chọn từ bộ Flashcard của môn học hoặc từ bộ câu hỏi AI mới sinh (có bộ chuyển nguồn khi có cả hai).
+* **Ôn tập SM-2 (`FlashcardReviewScreen` & `Sm2Service`):** Thẻ lật 3D 2 mặt theo hiệu ứng phối cảnh, đánh giá theo 3 mức `Khó` (quality = 2), `Vừa` (quality = 3), `Dễ` (quality = 5) để tính `repetitions`, `ease_factor`, `interval` và `next_review_date`.
 
 ---
 
-## 5. Kiến Trúc Hệ Thống & Công Nghệ Áp Dụng
+## 4. Kiến Trúc Hệ Thống & Công Nghệ Sử Dụng
 
-### 5.1. Kiến trúc tổng thể (System Architecture)
-Hệ thống tuân thủ mô hình **Client - Server / Micro-Services nhẹ**:
-* **Mobile Client (Flutter):** Chịu trách nhiệm hiển thị giao diện người dùng theo chuẩn Material 3, quản lý trạng thái với **Provider**, xử lý âm thanh bản địa (STT, TTS, Audio Record), lưu trữ đệm SQLite.
-* **Backend API (FastAPI):** Đảm nhiệm các tác vụ logic nghiệp vụ, quản lý tài khoản, lưu trữ dữ liệu tập trung, xác thực JWT.
-* **AI Processing Service:** Module xử lý chuyên biệt cho bài toán phát âm (NLTK CMUDict) và kết nối API LLM (Google Gemini API / OpenAI API) để tóm tắt bài học và sinh câu hỏi trắc nghiệm/flashcards.
+### 4.1. Mobile Client (Flutter)
+* **Framework:** Flutter 3.x / Dart `^3.0.0`, Material 3.
+* **Quản lý trạng thái:** `provider` (`AuthProvider`, `DisciplineProvider`, `PomodoroProvider`, `ThemeProvider`).
+* **Mạng & Cloud:** `dio` (`ApiService` giao tiếp FastAPI, timeout 120s cho AI), `http`, `supabase_flutter` (Auth, PostgREST, Storage).
+* **Lưu trữ cục bộ (SQLite v7):** `sqflite`, `sqflite_common_ffi_web`, `shared_preferences`.
+  * Mỗi tài khoản có tệp SQLite riêng (`studymate_user_<userId>.db`, khách dùng `studymate.db`), bảo toàn dữ liệu khi đăng xuất và chỉ tạo môn học/thẻ mới khi người dùng tự thêm (không chèn dữ liệu mẫu giả khi tạo tài khoản mới).
+  * 5 bảng cục bộ: `subjects`, `flashcards`, `pomodoro_sessions`, `daily_habits`, `subject_documents` (đều có metadata đồng bộ `remote_id`, `updated_at`, `is_synced`, và `is_deleted` với các bảng có xóa mềm).
+* **Âm thanh, File & Tiện ích:** `record`, `just_audio`, `flutter_tts`, `speech_to_text`, `file_picker`, `wakelock_plus`, `uuid`, `path`.
 
-### 5.2. Công nghệ đề xuất chi tiết
-* **Mobile Frontend:**
-  - Framework: **Flutter 3.x** (Dart 3.x).
-  - State Management: `provider` (kết hợp phân tầng theo Repository Pattern).
-  - Âm thanh & Xử lý cục bộ: `speech_to_text`, `flutter_tts`, `record`, `just_audio`.
-  - Lưu trữ nội bộ: `sqflite`, `shared_preferences`.
-  - Thông báo: `flutter_local_notifications`.
-* **Backend:**
-  - Ngôn ngữ & Framework: **Python 3.12**, **FastAPI**.
-  - ORM & Database: **SQLAlchemy**, **PostgreSQL** (hoặc SQLite cho giai đoạn thử nghiệm).
-  - AI & NLP Libraries: `nltk` (CMUDict, Arpabet), `gemini-api` / `google-genai` (trích xuất văn bản, sinh trắc nghiệm).
-  - Quản lý gói & Môi trường: `uv` / `pip`.
+### 4.2. Backend Microservice (Python 3.12 + FastAPI)
+* **Web Framework:** FastAPI + Uvicorn + Pydantic Settings (`app/config.py`).
+* **Xác thực JWT:** `pyjwt` (HS256 lưu tài khoản trong `data/auth.db`, hỗ trợ xác thực song song token từ Supabase Auth qua `SUPABASE_JWT_SECRET` hoặc JWKS).
+* **AI Sinh học liệu (`llm_service.py` & `document_service.py`):**
+  * Trích xuất văn bản từ `.txt`, `.md`, `.pdf` (`pypdf`), `.docx` (`python-docx`).
+  * Kết nối **Google Gemini API (`google-genai`)** với Strict JSON Schema + **Fallback Parser đa tầng**.
+  * Model mặc định `gemini-3.8-flash` kết hợp timeout `15s` mỗi lần gọi (`HttpOptions`), tự động chuyển đổi sang danh sách model dự phòng (`gemini-3.5-flash-lite`, `gemini-3.7-flash`, `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.1-flash-lite`) khi gặp `404`/`503`/`504`/`429`/timeout và cơ chế cooldown `300s` tránh gọi lặp lại model đang nghẽn.
+* **AI Chấm điểm phát âm (`speech.py`, `asr_service.py`, `phoneme_service.py`, `alignment_service.py`, `audio_service.py`):** `faster-whisper`, `av` (PyAV), `nltk` (CMUDict), `g2p-en`, `numpy`.
+* **Quản lý gói & Deploy:** `uv` / `requirements.txt`, `Dockerfile`, `render.yaml`.
 
----
-
-## 6. Kế Hoạch Thực Hiện Chi Tiết (Roadmap 12 Tuần)
-
-| Giai đoạn | Tuần | Nội dung công việc chi tiết | Sản phẩm bàn giao (Deliverables) |
-| :--- | :---: | :--- | :--- |
-| **Giai đoạn 1: Phân tích & Thiết kế** | Tuần 1 – 2 | - Khảo sát nhu cầu người học, hoàn thiện tài liệu SRS (Software Requirements Specification).<br>- Thiết kế kiến trúc hệ thống, ERD cơ sở dữ liệu (PostgreSQL & SQLite).<br>- Thiết kế Wireframe/Figma UI/UX các màn hình mới (Pomodoro, Môn học, Flashcard). | - Tài liệu đặc tả yêu cầu.<br>- Bản thiết kế Figma UI/UX.<br>- Sơ đồ ERD & Database Schema. |
-| **Giai đoạn 2: Nâng cấp Backend & Module AI** | Tuần 3 – 5 | - Tái cấu trúc Backend FastAPI của EnglishSpeech để mở rộng RESTful APIs.<br>- Xây dựng API quản lý môn học, tài liệu, bộ thẻ Flashcard.<br>- Tích hợp dịch vụ AI: Tóm tắt bài học và sinh Quiz/Flashcard tự động bằng LLM.<br>- Kiểm thử độ chính xác của API phát âm âm vị và API sinh câu hỏi. | - Bộ mã nguồn Backend mở rộng.<br>- Tài liệu Swagger/OpenAPI docs đầy đủ.<br>- Unit tests cho các dịch vụ AI. |
-| **Giai đoạn 3: Phát triển Mobile App (Flutter)** | Tuần 6 – 8 | - Tích hợp giao diện mới: Màn hình quản lý môn học, thẻ lật Spaced Repetition, đồng hồ Pomodoro.<br>- Nâng cấp màn hình Dashboard hiển thị tổng thể: Streak, Daily Goal Ring, Heatmap.<br>- Viết tầng Repository & Service kết nối đồng bộ giữa SQLite và API Backend. | - Ứng dụng di động cài đặt thử nghiệm (file `.apk`).<br>- Hoàn thiện toàn bộ các phân hệ nghiệp vụ chính. |
-| **Giai đoạn 4: Kiểm thử, Tối ưu & Đóng gói** | Tuần 9 – 10 | - Kiểm thử tích hợp (Integration Test), kiểm thử người dùng (User Acceptance Testing - UAT).<br>- Tối ưu hóa hiệu năng: giảm độ trễ phản hồi của AI, tiết kiệm pin khi chạy Pomodoro.<br>- Xử lý ngoại lệ mạng, chế độ Offline-First khi mất kết nối. | - Báo cáo kết quả kiểm thử (Test Cases & Bug Reports).<br>- Bản phát hành Release APK ổn định. |
-| **Giai đoạn 5: Viết Báo cáo & Bảo vệ** | Tuần 11 – 12 | - Viết toàn văn Báo cáo Đồ án tốt nghiệp / Cuối kỳ theo chuẩn học thuật của trường.<br>- Chuẩn bị slide thuyết trình, video demo kịch bản ứng dụng.<br>- Thử nghiệm demo trực tiếp trên thiết bị di động thật trước Hội đồng. | - Quyển báo cáo đồ án (PDF & bản in).<br>- Slide thuyết trình & Video demo. |
+### 4.3. Cloud Backend-as-a-Service (Supabase)
+* Chi tiết schema nằm tại [supabase_schema.sql](supabase_schema.sql) và sơ đồ ERD tại [database_erd.md](database_erd.md):
+  * 5 bảng PostgreSQL (`subjects`, `flashcards`, `pomodoro_sessions`, `daily_habits`, `subject_documents`) đều bật **Row Level Security (`auth.uid() = user_id`)** và trigger `trg_*_updated_at`.
+  * Private Storage bucket `study-materials` phân quyền theo thư mục `<auth.uid()>/...` để sao lưu tệp tài liệu.
 
 ---
 
-## 7. Điểm Sáng Đồ Án & Tiêu Chí Nghiệm Thu
+## 5. Kiểm Thử & Tiêu Chí Nghiệm Thu Đạt Được
 
-1. **Tính kế thừa và chiều sâu công nghệ:** Không chỉ dừng lại ở ứng dụng CRUD thông thường, đồ án kết hợp cả **Deep Tech (xử lý âm vị ngôn ngữ CMUDict)** lẫn **Generative AI hiện đại (LLM sinh câu hỏi)**.
-2. **Giải quyết trọn vẹn bài toán tâm lý học tập (EdTech + Psychology):** Vận dụng hai học thuyết học tập kinh điển đã được chứng minh hiệu quả:
-   - **Kỹ thuật Pomodoro:** Chống trì hoãn, nâng cao khả năng tập trung sâu.
-   - **Đường cong lãng quên Ebbinghaus & Spaced Repetition (Lặp lại ngắt quãng):** Giúp chuyển hóa kiến thức từ trí nhớ ngắn hạn sang dài hạn.
-3. **Mô hình Hybrid Offline-First:** Dữ liệu học tập và bài luyện tập vẫn hoạt động mượt mà khi người dùng không có Internet (nhờ SQLite cục bộ), sau đó tự động đồng bộ dữ liệu khi trực tuyến.
-4. **Sẵn có nền tảng vững chắc:** Bạn đã có sẵn khung mã nguồn chất lượng cao từ dự án **EnglishSpeech** và các module biểu đồ/database từ **Personal (Habit Tracker)**, giúp tiết kiệm đáng kể thời gian thử nghiệm và tập trung tối đa vào việc hoàn thiện sản phẩm xuất sắc.
+### 5.1. Kiểm thử tự động hiện có
+* **Backend (`nhom19-65ktpm/src/backend/tests/` — 29 tests):**
+  * `test_auth.py`: Đăng ký, đăng nhập, OAuth2 token, xác thực JWT `/api/auth/me` (bao gồm Supabase JWT).
+  * `test_ai_endpoints.py`: Endpoint `/api/ai/generate-flashcards` & `/api/ai/flashcards`, repair JSON, trích xuất tài liệu, schema Gemini, failover `404` / `503` & cooldown.
+  * `test_llm_parser_and_docs.py`: Fallback parser đa tầng và trích xuất `.txt`, `.pdf`, `.docx`.
+  * `test_audio_and_api.py` & `test_phoneme_and_alignment.py`: Kiểm tra đối chiếu âm vị CMUDict/Levenshtein và endpoint `/api/speech/evaluate`.
+* **Mobile (`nhom19-65ktpm/src/mobile/test/` — 65 tests):**
+  * `auth_validation_test.dart`: Validation form đăng nhập/đăng ký, Splash/Onboarding/LoginScreen responsive.
+  * `discipline_dashboard_test.dart`: StreakCard, DailyGoalProgressRing, điều chỉnh mục tiêu ngày, Dashboard integration.
+  * `pomodoro_timer_test.dart`: PomodoroProvider, đếm ngược, âm báo, DistractionLockView, lưu SQLite.
+  * `flashcards_test.dart` & `sm2_service_test.dart`: Thuật toán SM-2, tạo môn học, CRUD thẻ, thẻ lật 3D, tab `Tài liệu & AI`, tab `Quiz` 4 lựa chọn, kiểm tra 3 nút ngang hàng ở màn hình hẹp `360x800`.
+  * `pronunciation_screen_test.dart`, `api_and_audio_test.dart`, `supabase_sync_test.dart`: Luyện phát âm TTS/STT, Dio `ApiService`, kho tài liệu + AI, đồng bộ 2 chiều & cô lập SQLite theo user.
+
+### 5.2. Điểm nổi bật của sản phẩm
+1. **Kết hợp AI đa phương thức (Audio Phoneme + Generative LLM):** Vừa xử lý âm vị tiếng Anh ở mức từ/âm tiết bằng CMUDict + Faster-Whisper, vừa tóm tắt & sinh thẻ/Quiz từ nhiều định dạng tài liệu với cơ chế chống lỗi mạng/quá tải model thực tế.
+2. **Offline-First & Multi-Account an toàn:** Người dùng vẫn học Pomodoro, ôn thẻ SM-2, xem tài liệu khi mất mạng; dữ liệu cô lập theo từng tài khoản và đồng bộ tự động lên Supabase khi trực tuyến.
+3. **Ứng dụng lý thuyết tâm lý học tập:** Phối hợp kỹ thuật **Pomodoro** (giữ tập trung, chống trì hoãn) và **Spaced Repetition SM-2** (tối ưu trí nhớ dài hạn).

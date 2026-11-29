@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/services/flashcard_repository.dart';
 import 'package:mobile/services/sm2_service.dart';
+import 'package:mobile/views/flashcards/ai_flashcards_screen.dart';
+import 'package:mobile/views/flashcards/flashcard_deck_screen.dart';
 import 'package:mobile/views/flashcards/flashcards_screen.dart';
 import 'package:mobile/views/flashcards/flashcard_quiz_screen.dart';
 import 'package:mobile/views/flashcards/flashcard_review_screen.dart';
@@ -108,7 +112,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Quản lý thẻ'));
+    // Không còn 2 nút AI và Thêm môn trên thanh tiêu đề, không còn nút Quản lý thẻ
+    expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
+    expect(find.byIcon(Icons.create_new_folder_outlined), findsNothing);
+    expect(find.text('Quản lý thẻ'), findsNothing);
+    expect(find.text('Tài liệu'), findsOneWidget);
+    expect(find.text('Ôn tập'), findsOneWidget);
+    expect(find.text('Làm Quiz'), findsOneWidget);
+
+    // Bấm vào khu vực của môn học để vào trang chính môn học
+    await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('Bộ thẻ đang trống'), findsOneWidget);
 
@@ -128,6 +141,81 @@ void main() {
     expect(find.text('focus'), findsOneWidget);
     expect(find.text('concentrated attention'), findsOneWidget);
     expect(repository.cards, hasLength(1));
+  });
+
+  testWidgets('tapping Tài liệu opens the subject Documents & AI tab',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final repository = _FakeFlashcardRepository(cards: []);
+    await tester.pumpWidget(
+      MaterialApp(home: FlashcardsScreen(repository: repository)),
+    );
+    await tester.pumpAndSettle();
+
+    final docsCenterY = tester.getCenter(find.text('Tài liệu')).dy;
+    final reviewCenterY = tester.getCenter(find.text('Ôn tập')).dy;
+    final quizCenterY = tester.getCenter(find.text('Làm Quiz')).dy;
+    expect(reviewCenterY, closeTo(docsCenterY, 0.5));
+    expect(quizCenterY, closeTo(docsCenterY, 0.5));
+
+    await tester.tap(find.text('Tài liệu'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.dns_outlined),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Thẻ (0)'), findsOneWidget);
+    expect(find.text('Tài liệu & AI (0)'), findsOneWidget);
+    expect(find.text('Quiz'), findsOneWidget);
+
+    expect(find.text('Kho tài liệu English (0)'), findsOneWidget);
+    final verticalScrollable = find
+        .descendant(
+          of: find.byType(SubjectDocumentsAiView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('AI Chuyển đổi văn bản & tài liệu sang Thẻ + Quiz'),
+      200,
+      scrollable: verticalScrollable,
+    );
+    expect(
+      find.text('AI Chuyển đổi văn bản & tài liệu sang Thẻ + Quiz'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Quiz'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa đủ đáp án cho Quiz'), findsOneWidget);
+  });
+
+  testWidgets('Quiz tab in FlashcardDeckScreen loads and shows quiz questions',
+      (tester) async {
+    final cards = _sampleCards();
+    final repository = _FakeFlashcardRepository(cards: cards);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlashcardDeckScreen(
+          category: repository.categories.first,
+          repository: repository,
+          initialTabIndex: 2,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Câu 1 / 4'), findsOneWidget);
   });
 
   testWidgets('can create a subject from the Flashcards screen',
@@ -174,8 +262,10 @@ class _FakeFlashcardRepository implements FlashcardRepository {
 
   final List<StudyFlashcard> cards;
   final List<FlashcardCategory> categories = [_category];
+  final List<SubjectDocument> documents = [];
   int? lastReviewQuality;
   int _nextCardId = 5;
+  int _nextDocId = 1;
 
   @override
   Future<List<FlashcardCategory>> getCategories() async => categories
@@ -184,6 +274,8 @@ class _FakeFlashcardRepository implements FlashcardRepository {
           id: category.id,
           name: category.name,
           cardCount: category.id == _category.id ? cards.length : 0,
+          documentCount:
+              documents.where((d) => d.subjectId == category.id).length,
         ),
       )
       .toList();
@@ -287,6 +379,67 @@ class _FakeFlashcardRepository implements FlashcardRepository {
       repetitions: card.repetitions,
       easeFactor: card.easeFactor,
       interval: card.interval,
+    );
+  }
+
+  @override
+  Future<List<SubjectDocument>> getDocuments(int subjectId) async =>
+      documents.where((d) => d.subjectId == subjectId).toList();
+
+  @override
+  Future<int> saveDocument({
+    required int subjectId,
+    required String fileName,
+    String fileExt = '',
+    int fileSize = 0,
+    Uint8List? contentBytes,
+    String notesText = '',
+    String? summaryText,
+    String? remotePath,
+  }) async {
+    final docId = _nextDocId++;
+    documents.insert(
+      0,
+      SubjectDocument(
+        id: docId,
+        subjectId: subjectId,
+        fileName: fileName,
+        fileExt: fileExt,
+        fileSize: fileSize,
+        contentBytes: contentBytes,
+        notesText: notesText,
+        summaryText: summaryText,
+        remotePath: remotePath,
+        createdAt: DateTime(2026, 11, 30),
+      ),
+    );
+    return docId;
+  }
+
+  @override
+  Future<void> deleteDocument(int documentId) async {
+    documents.removeWhere((d) => d.id == documentId);
+  }
+
+  @override
+  Future<void> updateDocumentSummary({
+    required int documentId,
+    required String summaryText,
+  }) async {
+    final idx = documents.indexWhere((d) => d.id == documentId);
+    if (idx < 0) return;
+    final old = documents[idx];
+    documents[idx] = SubjectDocument(
+      id: old.id,
+      subjectId: old.subjectId,
+      fileName: old.fileName,
+      fileExt: old.fileExt,
+      fileSize: old.fileSize,
+      contentBytes: old.contentBytes,
+      notesText: old.notesText,
+      summaryText: summaryText,
+      remotePath: old.remotePath,
+      createdAt: old.createdAt,
     );
   }
 }

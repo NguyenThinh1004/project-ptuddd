@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../services/pomodoro_alarm_player.dart';
 import '../services/pomodoro_database_helper.dart';
+import '../services/supabase_sync_service.dart';
 import 'discipline_provider.dart';
 
 /// Các chế độ đếm giờ của Pomodoro
@@ -296,6 +297,9 @@ class PomodoroProvider extends ChangeNotifier {
     // Đổi sang phiên tiếp theo
     _autoSwitchToNextMode();
     notifyListeners();
+    if (SupabaseSyncService.instance.isCloudReady) {
+      unawaited(SupabaseSyncService.instance.syncAll());
+    }
   }
 
   /// BẬT / TẮT CHẾ ĐỘ KHÓA XAO NHÃNG (Distraction Lock Mode)

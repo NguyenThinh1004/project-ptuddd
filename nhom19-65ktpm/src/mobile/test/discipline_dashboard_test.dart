@@ -98,6 +98,24 @@ void main() {
       final now = DateTime.now();
       expect(provider.selectedDate.day, now.day);
     });
+
+    test('setDailyGoalMinutes updates daily goal and unlocks streak when met',
+        () {
+      final provider = DisciplineProvider();
+      provider.completeStudySession(minutes: 20);
+      expect(provider.dailyGoalMinutes, 30);
+      expect(provider.isTodayGoalCompleted, isFalse);
+      expect(provider.currentStreak, 0);
+
+      provider.setDailyGoalMinutes(45);
+      expect(provider.dailyGoalMinutes, 45);
+      expect(provider.remainingMinutesToday, 25);
+
+      provider.setDailyGoalMinutes(20);
+      expect(provider.dailyGoalMinutes, 20);
+      expect(provider.isTodayGoalCompleted, isTrue);
+      expect(provider.currentStreak, 1);
+    });
   });
 
   group('Discipline Dashboard Widget Tests & Responsiveness', () {
@@ -127,6 +145,48 @@ void main() {
       );
     }
 
+    testWidgets('StreakCard does not burn when streak is 0 or low',
+        (tester) async {
+      final discipline = DisciplineProvider();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: discipline),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: StreakCard()),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('0 Ngày'), findsOneWidget);
+      expect(find.text('Chưa thắp lửa'), findsOneWidget);
+      expect(find.text('Streak 🔥'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(StreakCard),
+          matching: find.byType(ScaleTransition),
+        ),
+        findsNothing,
+      );
+
+      // Tăng lên chuỗi 1 ngày (chuỗi thấp) -> chưa cháy đỏ rực
+      discipline.completeStudySession(minutes: 30);
+      await tester.pump();
+
+      expect(find.text('1 Ngày'), findsOneWidget);
+      expect(find.text('Khởi động 🌱'), findsOneWidget);
+      expect(find.text('Streak 🔥'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(StreakCard),
+          matching: find.byType(ScaleTransition),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('StreakCard displays flame icon and 7 days streak',
         (tester) async {
       final discipline = DisciplineProvider.withDemoDataForTesting();
@@ -145,6 +205,13 @@ void main() {
       expect(find.text('7 Ngày'), findsOneWidget);
       expect(find.text('Streak 🔥'), findsOneWidget);
       expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(StreakCard),
+          matching: find.byType(ScaleTransition),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Kỷ lục chuỗi: 14 ngày'), findsOneWidget);
     });
 
@@ -167,6 +234,18 @@ void main() {
       expect(find.text('%'), findsOneWidget);
       expect(find.text('25 / 30 phút'), findsWidgets);
       expect(find.text('Mục tiêu học hôm nay'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.edit_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mục tiêu học mỗi ngày'), findsOneWidget);
+      await tester.tap(find.text('45 phút'));
+      await tester.pump();
+      await tester.tap(find.text('Lưu mục tiêu'));
+      await tester.pumpAndSettle();
+
+      expect(discipline.dailyGoalMinutes, 45);
+      expect(find.text('25 / 45 phút'), findsWidgets);
     });
 
     testWidgets(
@@ -226,6 +305,9 @@ void main() {
 
       expect(find.text('0 Ngày'), findsOneWidget);
       expect(find.text('0 / 30 phút'), findsWidgets);
+      expect(find.text('Supabase Cloud · Chạm đồng bộ'), findsNothing);
+      expect(find.text('Offline-First'), findsNothing);
+      expect(find.text('JWT Online'), findsNothing);
       expect(
         find.text('Chưa có phiên học nào hôm nay. Hãy bắt đầu ngay!'),
         findsOneWidget,

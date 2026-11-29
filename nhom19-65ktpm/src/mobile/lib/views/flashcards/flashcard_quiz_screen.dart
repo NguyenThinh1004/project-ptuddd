@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_service.dart';
 import '../../services/flashcard_repository.dart';
 
-class FlashcardQuizScreen extends StatefulWidget {
+class FlashcardQuizScreen extends StatelessWidget {
   const FlashcardQuizScreen({
     super.key,
     required this.category,
@@ -13,21 +14,94 @@ class FlashcardQuizScreen extends StatefulWidget {
   final FlashcardRepository repository;
 
   @override
-  State<FlashcardQuizScreen> createState() => _FlashcardQuizScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'Quiz · ${category.name}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        child: FlashcardQuizView(
+          category: category,
+          repository: repository,
+          onBackToCards: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
 }
 
-class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
-  List<FlashcardQuizQuestion> _questions = const [];
+class FlashcardQuizView extends StatefulWidget {
+  const FlashcardQuizView({
+    super.key,
+    required this.category,
+    required this.repository,
+    this.aiQuestions = const [],
+    this.refreshToken = 0,
+    this.onBackToCards,
+    this.onOpenAiTab,
+  });
+
+  final FlashcardCategory category;
+  final FlashcardRepository repository;
+  final List<AiGeneratedQuizQuestion> aiQuestions;
+  final int refreshToken;
+  final VoidCallback? onBackToCards;
+  final VoidCallback? onOpenAiTab;
+
+  @override
+  State<FlashcardQuizView> createState() => _FlashcardQuizViewState();
+}
+
+class _FlashcardQuizViewState extends State<FlashcardQuizView> {
+  List<FlashcardQuizQuestion> _cardQuestions = const [];
+  bool _useAiSource = false;
   int _currentIndex = 0;
   int _score = 0;
   int? _selectedIndex;
   Object? _loadError;
   bool _isLoading = true;
 
+  List<FlashcardQuizQuestion> get _activeQuestions =>
+      _useAiSource ? _mappedAiQuestions : _cardQuestions;
+
+  List<FlashcardQuizQuestion> get _mappedAiQuestions => widget.aiQuestions
+      .map(
+        (q) => FlashcardQuizQuestion(
+          prompt: q.question,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          explanation: q.explanation,
+        ),
+      )
+      .toList(growable: false);
+
   @override
   void initState() {
     super.initState();
+    _useAiSource = widget.aiQuestions.isNotEmpty;
     _loadQuiz();
+  }
+
+  @override
+  void didUpdateWidget(covariant FlashcardQuizView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshToken != widget.refreshToken ||
+        oldWidget.category.id != widget.category.id) {
+      _loadQuiz();
+    } else if (oldWidget.aiQuestions != widget.aiQuestions &&
+        widget.aiQuestions.isNotEmpty) {
+      setState(() {
+        _useAiSource = true;
+        _currentIndex = 0;
+        _score = 0;
+        _selectedIndex = null;
+      });
+    }
   }
 
   Future<void> _loadQuiz() async {
@@ -43,7 +117,12 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
       final questions = buildFlashcardQuiz(cards);
       if (mounted) {
         setState(() {
-          _questions = questions;
+          _cardQuestions = questions;
+          if (_cardQuestions.isEmpty && widget.aiQuestions.isNotEmpty) {
+            _useAiSource = true;
+          } else if (widget.aiQuestions.isEmpty) {
+            _useAiSource = false;
+          }
           _isLoading = false;
         });
       }
@@ -57,11 +136,21 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
     }
   }
 
+  void _switchSource(bool useAi) {
+    if (_useAiSource == useAi) return;
+    setState(() {
+      _useAiSource = useAi;
+      _currentIndex = 0;
+      _score = 0;
+      _selectedIndex = null;
+    });
+  }
+
   void _selectAnswer(int index) {
     if (_selectedIndex != null) return;
     setState(() {
       _selectedIndex = index;
-      if (index == _questions[_currentIndex].correctIndex) {
+      if (index == _activeQuestions[_currentIndex].correctIndex) {
         _score++;
       }
     });
@@ -69,13 +158,6 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
 
   void _continue() {
     if (_selectedIndex == null) return;
-    if (_currentIndex == _questions.length - 1) {
-      setState(() {
-        _currentIndex++;
-        _selectedIndex = null;
-      });
-      return;
-    }
     setState(() {
       _currentIndex++;
       _selectedIndex = null;
@@ -85,31 +167,55 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Quiz · ${widget.category.name}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadError != null && !_useAiSource) {
+      return _buildLoadError(theme);
+    }
+
+    final hasBothSources =
+        _cardQuestions.isNotEmpty && widget.aiQuestions.isNotEmpty;
+    final questions = _activeQuestions;
+
+    return Column(
+      children: [
+        if (hasBothSources)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment<bool>(
+                  value: false,
+                  icon: const Icon(Icons.style_rounded, size: 16),
+                  label: Text('Từ thẻ (${_cardQuestions.length})'),
+                ),
+                ButtonSegment<bool>(
+                  value: true,
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                  label: Text('Từ AI (${widget.aiQuestions.length})'),
+                ),
+              ],
+              selected: {_useAiSource},
+              onSelectionChanged: (selection) => _switchSource(selection.first),
+            ),
+          ),
+        Expanded(
+          child: questions.isEmpty
+              ? _buildNotEnoughCards(theme)
+              : _currentIndex >= questions.length
+                  ? _buildResults(theme, questions.length)
+                  : _buildQuestion(theme, questions),
         ),
-      ),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
-                ? _buildLoadError(theme)
-                : _questions.isEmpty
-                    ? _buildNotEnoughCards(theme)
-                    : _currentIndex >= _questions.length
-                        ? _buildResults(theme)
-                        : _buildQuestion(theme),
-      ),
+      ],
     );
   }
 
-  Widget _buildQuestion(ThemeData theme) {
-    final question = _questions[_currentIndex];
+  Widget _buildQuestion(
+    ThemeData theme,
+    List<FlashcardQuizQuestion> questions,
+  ) {
+    final question = questions[_currentIndex];
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: Column(
@@ -119,7 +225,7 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Câu ${_currentIndex + 1} / ${_questions.length}',
+                  'Câu ${_currentIndex + 1} / ${questions.length}',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -136,10 +242,10 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
           ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
-            value: (_currentIndex + 1) / _questions.length,
+            value: (_currentIndex + 1) / questions.length,
             borderRadius: BorderRadius.circular(4),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Text(
             'Chọn đáp án đúng',
             style: theme.textTheme.labelLarge?.copyWith(
@@ -275,12 +381,12 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
             FilledButton.icon(
               onPressed: _continue,
               icon: Icon(
-                _currentIndex == _questions.length - 1
+                _currentIndex == questions.length - 1
                     ? Icons.flag_rounded
                     : Icons.arrow_forward_rounded,
               ),
               label: Text(
-                _currentIndex == _questions.length - 1
+                _currentIndex == questions.length - 1
                     ? 'Xem kết quả'
                     : 'Câu tiếp theo',
               ),
@@ -294,8 +400,8 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
     );
   }
 
-  Widget _buildResults(ThemeData theme) {
-    final percentage = (_score / _questions.length * 100).round();
+  Widget _buildResults(ThemeData theme, int totalCount) {
+    final percentage = (totalCount == 0 ? 0 : (_score / totalCount * 100)).round();
     final message = percentage >= 80
         ? 'Làm tốt lắm! Bạn đã nắm rất chắc bộ thẻ.'
         : percentage >= 50
@@ -325,7 +431,7 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '$_score / ${_questions.length} câu đúng · $percentage%',
+              '$_score / $totalCount câu đúng · $percentage%',
               style: theme.textTheme.titleLarge?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.w800,
@@ -335,7 +441,17 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: _loadQuiz,
+              onPressed: () {
+                if (_useAiSource) {
+                  setState(() {
+                    _currentIndex = 0;
+                    _score = 0;
+                    _selectedIndex = null;
+                  });
+                } else {
+                  _loadQuiz();
+                }
+              },
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Làm lại'),
             ),
@@ -347,7 +463,7 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
 
   Widget _buildNotEnoughCards(ThemeData theme) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -367,14 +483,28 @@ class _FlashcardQuizScreenState extends State<FlashcardQuizScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Cần ít nhất 4 thẻ có định nghĩa khác nhau để tạo câu hỏi 4 lựa chọn.',
+              'Cần ít nhất 4 thẻ có định nghĩa khác nhau hoặc tạo câu hỏi bằng AI từ tài liệu môn học.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.style_rounded),
-              label: const Text('Quay lại quản lý thẻ'),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (widget.onBackToCards != null)
+                  TextButton.icon(
+                    onPressed: widget.onBackToCards,
+                    icon: const Icon(Icons.style_rounded),
+                    label: const Text('Quay lại quản lý thẻ'),
+                  ),
+                if (widget.onOpenAiTab != null)
+                  FilledButton.tonalIcon(
+                    onPressed: widget.onOpenAiTab,
+                    icon: const Icon(Icons.auto_awesome_rounded),
+                    label: const Text('Tạo Quiz bằng AI'),
+                  ),
+              ],
             ),
           ],
         ),

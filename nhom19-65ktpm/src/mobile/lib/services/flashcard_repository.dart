@@ -1,24 +1,80 @@
+import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../database/database_helper.dart';
 import 'sm2_service.dart';
+import 'supabase_sync_service.dart';
 
 class FlashcardCategory {
   const FlashcardCategory({
     required this.id,
     required this.name,
     required this.cardCount,
+    this.documentCount = 0,
   });
 
   final int id;
   final String name;
   final int cardCount;
+  final int documentCount;
 
   factory FlashcardCategory.fromMap(Map<String, Object?> map) {
     return FlashcardCategory(
       id: map['id'] as int,
       name: map['name'] as String,
       cardCount: map['card_count'] as int? ?? 0,
+      documentCount: map['document_count'] as int? ?? 0,
+    );
+  }
+}
+
+class SubjectDocument {
+  const SubjectDocument({
+    required this.id,
+    required this.subjectId,
+    required this.fileName,
+    required this.fileExt,
+    required this.fileSize,
+    required this.createdAt,
+    this.contentBytes,
+    this.notesText = '',
+    this.summaryText,
+    this.remotePath,
+  });
+
+  final int id;
+  final int subjectId;
+  final String fileName;
+  final String fileExt;
+  final int fileSize;
+  final Uint8List? contentBytes;
+  final String notesText;
+  final String? summaryText;
+  final String? remotePath;
+  final DateTime createdAt;
+
+  factory SubjectDocument.fromMap(Map<String, Object?> map) {
+    final rawBytes = map['content_bytes'];
+    Uint8List? bytes;
+    if (rawBytes is Uint8List) {
+      bytes = rawBytes;
+    } else if (rawBytes is List<int>) {
+      bytes = Uint8List.fromList(rawBytes);
+    }
+    final createdRaw = map['created_at'] as String?;
+    return SubjectDocument(
+      id: map['id'] as int,
+      subjectId: map['subject_id'] as int,
+      fileName: map['file_name'] as String,
+      fileExt: (map['file_ext'] as String?) ?? '',
+      fileSize: (map['file_size'] as int?) ?? 0,
+      contentBytes: bytes,
+      notesText: (map['notes_text'] as String?) ?? '',
+      summaryText: map['summary_text'] as String?,
+      remotePath: map['remote_path'] as String?,
+      createdAt:
+          DateTime.tryParse(createdRaw ?? '')?.toLocal() ?? DateTime.now(),
     );
   }
 }
@@ -104,6 +160,22 @@ abstract interface class FlashcardRepository {
     required StudyFlashcard card,
     required int quality,
   });
+  Future<List<SubjectDocument>> getDocuments(int subjectId);
+  Future<int> saveDocument({
+    required int subjectId,
+    required String fileName,
+    String fileExt = '',
+    int fileSize = 0,
+    Uint8List? contentBytes,
+    String notesText = '',
+    String? summaryText,
+    String? remotePath,
+  });
+  Future<void> deleteDocument(int documentId);
+  Future<void> updateDocumentSummary({
+    required int documentId,
+    required String summaryText,
+  });
 }
 
 class SqliteFlashcardRepository implements FlashcardRepository {
@@ -111,6 +183,12 @@ class SqliteFlashcardRepository implements FlashcardRepository {
       : _database = database ?? DatabaseHelper.instance;
 
   final DatabaseHelper _database;
+
+  void _triggerCloudSync() {
+    if (SupabaseSyncService.instance.isCloudReady) {
+      unawaited(SupabaseSyncService.instance.syncAll());
+    }
+  }
 
   @override
   Future<List<FlashcardCategory>> getCategories() async {
@@ -138,16 +216,22 @@ class SqliteFlashcardRepository implements FlashcardRepository {
   }
 
   @override
-  Future<int> createCategory(String name) => _database.insertSubject(name);
-
-  @override
-  Future<void> renameCategory(int subjectId, String name) {
-    return _database.updateSubject(subjectId: subjectId, name: name);
+  Future<int> createCategory(String name) async {
+    final id = await _database.insertSubject(name);
+    _triggerCloudSync();
+    return id;
   }
 
   @override
-  Future<void> deleteCategory(int subjectId) {
-    return _database.deleteSubject(subjectId);
+  Future<void> renameCategory(int subjectId, String name) async {
+    await _database.updateSubject(subjectId: subjectId, name: name);
+    _triggerCloudSync();
+  }
+
+  @override
+  Future<void> deleteCategory(int subjectId) async {
+    await _database.deleteSubject(subjectId);
+    _triggerCloudSync();
   }
 
   @override
@@ -157,14 +241,16 @@ class SqliteFlashcardRepository implements FlashcardRepository {
     required String back,
     String? ipa,
     String? example,
-  }) {
-    return _database.insertFlashcard(
+  }) async {
+    final id = await _database.insertFlashcard(
       subjectId: subjectId,
       front: front,
       back: back,
       ipa: ipa,
       example: example,
     );
+    _triggerCloudSync();
+    return id;
   }
 
   @override
@@ -174,30 +260,85 @@ class SqliteFlashcardRepository implements FlashcardRepository {
     required String back,
     String? ipa,
     String? example,
-  }) {
-    return _database.updateFlashcard(
+  }) async {
+    await _database.updateFlashcard(
       flashcardId: cardId,
       front: front,
       back: back,
       ipa: ipa,
       example: example,
     );
+    _triggerCloudSync();
   }
 
   @override
-  Future<void> deleteCard(int cardId) {
-    return _database.deleteFlashcard(cardId);
+  Future<void> deleteCard(int cardId) async {
+    await _database.deleteFlashcard(cardId);
+    _triggerCloudSync();
   }
 
   @override
   Future<Sm2Result> reviewCard({
     required StudyFlashcard card,
     required int quality,
-  }) {
-    return _database.reviewFlashcard(
+  }) async {
+    final result = await _database.reviewFlashcard(
       flashcardId: card.id,
       quality: quality,
     );
+    _triggerCloudSync();
+    return result;
+  }
+
+  @override
+  Future<List<SubjectDocument>> getDocuments(int subjectId) async {
+    final rows = await _database.getSubjectDocuments(subjectId);
+    return rows
+        .map((row) => SubjectDocument.fromMap(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int> saveDocument({
+    required int subjectId,
+    required String fileName,
+    String fileExt = '',
+    int fileSize = 0,
+    Uint8List? contentBytes,
+    String notesText = '',
+    String? summaryText,
+    String? remotePath,
+  }) async {
+    final docId = await _database.insertSubjectDocument(
+      subjectId: subjectId,
+      fileName: fileName,
+      fileExt: fileExt,
+      fileSize: fileSize,
+      contentBytes: contentBytes,
+      notesText: notesText,
+      summaryText: summaryText,
+      remotePath: remotePath,
+    );
+    _triggerCloudSync();
+    return docId;
+  }
+
+  @override
+  Future<void> deleteDocument(int documentId) async {
+    await _database.deleteSubjectDocument(documentId);
+    _triggerCloudSync();
+  }
+
+  @override
+  Future<void> updateDocumentSummary({
+    required int documentId,
+    required String summaryText,
+  }) async {
+    await _database.updateSubjectDocumentSummary(
+      documentId: documentId,
+      summaryText: summaryText,
+    );
+    _triggerCloudSync();
   }
 }
 

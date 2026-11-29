@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -183,25 +182,26 @@ class AuthProvider extends ChangeNotifier {
     ApiService? apiService,
     SupabaseAuthGateway? supabaseAuth,
     SupabaseSyncService? syncService,
-    Future<void> Function()? onClearLocalUserData,
+    Future<void> Function(String? userId)? onPrepareUserScope,
     Future<void> Function()? onReloadLocalUserData,
+    Future<void> Function()? onLogoutSessionReset,
   })  : _apiService = apiService ?? ApiService.instance,
         _supabaseAuth = supabaseAuth ?? SupabaseSdkAuthGateway(),
         _syncService = syncService ?? SupabaseSyncService.instance,
-        _onClearLocalUserData = onClearLocalUserData,
-        _onReloadLocalUserData = onReloadLocalUserData {
+        _onPrepareUserScope = onPrepareUserScope,
+        _onReloadLocalUserData = onReloadLocalUserData,
+        _onLogoutSessionReset = onLogoutSessionReset {
     _authSubscription = _supabaseAuth.onAuthStateChanged.listen(
       _handleExternalAuthSession,
     );
   }
 
-  static const String _activeUserIdPrefsKey = 'studymate_active_user_id';
-
   final ApiService _apiService;
   final SupabaseAuthGateway _supabaseAuth;
   final SupabaseSyncService _syncService;
-  Future<void> Function()? _onClearLocalUserData;
+  Future<void> Function(String? userId)? _onPrepareUserScope;
   Future<void> Function()? _onReloadLocalUserData;
+  Future<void> Function()? _onLogoutSessionReset;
   StreamSubscription<AuthSession?>? _authSubscription;
 
   AppUser? _currentUser;
@@ -219,17 +219,25 @@ class AuthProvider extends ChangeNotifier {
   bool get isSupabaseActive => _supabaseAuth.isAvailable;
 
   void configureLocalDataHooks({
-    Future<void> Function()? onClearLocalUserData,
+    Future<void> Function(String? userId)? onPrepareUserScope,
     Future<void> Function()? onReloadLocalUserData,
+    Future<void> Function()? onLogoutSessionReset,
   }) {
-    _onClearLocalUserData = onClearLocalUserData;
+    _onPrepareUserScope = onPrepareUserScope;
     _onReloadLocalUserData = onReloadLocalUserData;
+    _onLogoutSessionReset = onLogoutSessionReset;
   }
 
   @override
   void dispose() {
     _authSubscription?.cancel();
     super.dispose();
+  }
+
+  static String _offlineUserId(String email) {
+    final normalized =
+        email.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
+    return 'offline_$normalized';
   }
 
   Future<void> _handleExternalAuthSession(AuthSession? session) async {
@@ -255,26 +263,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _prepareLocalStorageForUser(String userId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final previousUserId = prefs.getString(_activeUserIdPrefsKey);
-      if (previousUserId != null && previousUserId != userId) {
-        await _onClearLocalUserData?.call();
-      }
-      await prefs.setString(_activeUserIdPrefsKey, userId);
-    } catch (_) {
-      // Bỏ qua trong môi trường unit test không khởi tạo SharedPreferences
-    }
-  }
-
-  Future<void> _clearStoredActiveUserId() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_activeUserIdPrefsKey);
-    } catch (_) {}
-  }
-
   Future<void> _activateAuthenticatedSession(
     AuthSession session, {
     bool isOffline = false,
@@ -282,11 +270,11 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _activatingUserId = session.user.id;
     try {
-      if (!isOffline) {
-        await _prepareLocalStorageForUser(session.user.id);
-        if (_supabaseAuth.isAvailable) {
-          _apiService.setAccessToken(session.accessToken);
-        }
+      if (_onPrepareUserScope != null) {
+        await _onPrepareUserScope!.call(session.user.id);
+      }
+      if (!isOffline && _supabaseAuth.isAvailable) {
+        _apiService.setAccessToken(session.accessToken);
       }
 
       _currentUser = AppUser(
@@ -444,7 +432,7 @@ class AuthProvider extends ChangeNotifier {
           AuthSession(
             accessToken: '',
             user: ApiUser(
-              id: 'offline_${DateTime.now().millisecondsSinceEpoch}',
+              id: _offlineUserId(cleanEmail),
               fullName: cleanEmail.split('@').first,
               email: cleanEmail,
             ),
@@ -527,7 +515,7 @@ class AuthProvider extends ChangeNotifier {
           AuthSession(
             accessToken: '',
             user: ApiUser(
-              id: 'offline_${DateTime.now().millisecondsSinceEpoch}',
+              id: _offlineUserId(cleanEmail),
               fullName: cleanName,
               email: cleanEmail,
             ),
@@ -604,15 +592,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Đăng xuất khỏi hệ thống và xóa dữ liệu học cục bộ để tránh lẫn sang tài khoản khác
+  /// Đồng bộ dữ liệu lên Supabase trước khi đăng xuất, sau đó tách DB về scope khách
+  /// (giữ nguyên dữ liệu cục bộ của tài khoản trong file SQLite riêng, không xóa mất)
   Future<void> logout() async {
+    if (!_isOfflineSession && _supabaseAuth.isAvailable) {
+      try {
+        await _syncService.syncAll();
+      } catch (error) {
+        debugPrint('Đồng bộ trước khi đăng xuất gặp lỗi: $error');
+      }
+    }
     _currentUser = null;
     _errorMessage = null;
     _isOfflineSession = false;
     await _supabaseAuth.signOut();
     await _apiService.clearSession();
-    await _clearStoredActiveUserId();
-    await _onClearLocalUserData?.call();
+    if (_onLogoutSessionReset != null) {
+      await _onLogoutSessionReset!.call();
+    }
     notifyListeners();
   }
 }

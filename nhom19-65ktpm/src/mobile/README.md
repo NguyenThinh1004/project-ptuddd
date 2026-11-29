@@ -1,55 +1,99 @@
 # StudyMate AI — Mobile Application (Flutter Material 3)
 
-Ứng dụng Hỗ Trợ Học Tập Thông Minh & Rèn Luyện Kỷ Luật Tích Hợp Trí Tuệ Nhân Tạo.
-
-## 📱 Phân Hệ Đã Phát Triển & Hoàn Thiện (Đào Thị Yến — K65KTPM)
-
-### 1. Phân hệ Hệ thống & Xác thực (Auth System — Sprint 1 / Issue #1)
-- **Màn hình Splash (`views/auth/splash_screen.dart`):** Logo hoạt họa StudyMate AI với hiệu ứng scale, pulse và glow gradient Indigo-Purple, tự động chuyển cảnh mượt mà.
-- **Màn hình Onboarding (`views/auth/onboarding_screen.dart`):** `PageView` 3 bước vuốt ngang giới thiệu 3 tính năng cốt lõi:
-  1. *Luyện phát âm AI* (NLTK CMUDict/IPA đối chiếu âm vị).
-  2. *Đồng hồ Pomodoro* (Rèn luyện kỷ luật, chuỗi Streak 🔥).
-  3. *Thẻ Flashcards SM-2* (Lặp lại ngắt quãng, thẻ lật 3D).
-- **Form Đăng nhập & Đăng ký (`views/auth/login_screen.dart`, `register_screen.dart`):** Form chuẩn Material 3, kiểm tra hợp lệ toàn diện (Email định dạng chuẩn, Mật khẩu >= 6 ký tự, khớp xác nhận mật khẩu), chống tràn viền (No RenderFlex overflow).
-- **Đa chủ đề (`theme/app_theme.dart`, `providers/theme_provider.dart`):** Chuyển đổi mượt mà giữa Light Theme và Dark Theme với nút bấm hoạt họa `ThemeToggleButton`.
-
-### 2. Phân hệ Trang chủ & Kỷ luật (Dashboard & Discipline — Sprint 2 / Issue #2)
-- **Thẻ Chuỗi kỷ luật (`views/dashboard/widgets/streak_card.dart`):** Biểu tượng ngọn lửa hoạt họa (`Streak Flame 🔥`), hiển thị số ngày streak hiện tại và kỉ lục chuỗi ngày học.
-- **Vòng tròn mục tiêu ngày (`views/dashboard/widgets/daily_goal_progress_ring.dart`):** Vòng tròn tiến độ hoạt họa `TweenAnimationBuilder` hiển thị số phút học hôm nay (ví dụ: hoàn thành 25/30 phút, 83%).
-- **Bản đồ nhiệt độ học tập 30 ngày (`views/dashboard/widgets/monthly_heatmap_grid.dart`):** Thiết kế 30 ô vuông theo phong cách GitHub Contribution với 5 cấp độ màu xanh lá tăng dần theo mức độ học tập, hỗ trợ chạm xem chi tiết từng ngày.
-- **Dải chọn ngày cuộn ngang (`views/dashboard/widgets/date_selector_strip.dart`):** Duyệt 7 ngày trong tuần, chấm trạng thái hoàn thành và nút quay về "Hôm nay".
-- **Quản lý dữ liệu thời gian thực (`providers/discipline_provider.dart`):** Tự động tăng điểm Streak và cập nhật Heatmap khi người dùng hoàn thành phiên học.
-
-### 3. Phân hệ Đồng hồ tập trung Pomodoro (Focus Pomodoro — Sprint 3 / Issue #3)
-- **Vòng tròn đếm ngược hoạt họa (`views/pomodoro/widgets/circular_timer_widget.dart`):** Hiển thị số phút/giây `mm:ss`, tự động đổi màu theo chế độ (Tập trung: Đỏ cam, Nghỉ ngắn: Xanh ngọc, Nghỉ dài: Xanh dương).
-- **Cụm điều khiển linh hoạt (`views/pomodoro/widgets/timer_controls.dart`):** Bắt đầu (Start), Tạm dừng (Pause), Đặt lại (Reset), Bỏ qua (Skip).
-- **Tùy chỉnh thời gian Settings (`views/pomodoro/widgets/pomodoro_settings_sheet.dart`):** Thanh trượt tùy biến thời gian 25 phút tập trung, 5 phút nghỉ ngắn, 15 phút nghỉ dài, bật/tắt âm thanh chuông.
-- **Chế độ khóa xao nhãng (`views/pomodoro/widgets/distraction_lock_view.dart`):** Giữ màn hình luôn sáng (Wakelock), nền tối sâu chống mỏi mắt, hiển thị câu danh ngôn truyền cảm hứng học tập và chống vô tình chạm thoát phiên học.
-- **Chuông báo & SQLite (`services/pomodoro_database_helper.dart`, `providers/pomodoro_provider.dart`):** Tự động phát âm thanh chuông báo khi về `00:00` và tự động lưu phiên học vào cơ sở dữ liệu SQLite.
+Ứng dụng di động hỗ trợ học tập thông minh, lưu trữ tài liệu môn học, ôn tập Flashcards 3D (SM-2), làm Quiz, luyện phát âm AI và rèn luyện kỷ luật cá nhân.
 
 ---
 
-## 🚀 Hướng Dẫn Chạy Ứng Dụng
+## 1. Các Phân Hệ Đã Hoàn Thiện
+
+### 1. Hệ thống, Xác thực & Giao diện (`lib/views/auth/`, `lib/theme/`)
+- **Splash & Onboarding (`splash_screen.dart`, `onboarding_screen.dart`):** Logo hoạt họa và `PageView` 3 bước giới thiệu Luyện phát âm AI, Đồng hồ Pomodoro, và Flashcards SM-2.
+- **Đăng nhập & Đăng ký (`login_screen.dart`, `register_screen.dart`, `providers/auth_provider.dart`):**
+  - Hỗ trợ Email + Mật khẩu và **Google OAuth** qua Supabase Auth (`com.nhom19.studymateai://login-callback`), kèm chế độ dùng offline.
+  - Tự động giữ dữ liệu riêng theo từng tài khoản (`studymate_user_<userId>.db`) và đồng bộ trước khi đăng xuất (`SupabaseSyncService.syncAll()`).
+- **Light / Dark Theme (`theme/app_theme.dart`, `providers/theme_provider.dart`, `theme_toggle_button.dart`):** Giao diện Material 3 chuyển đổi mượt mà.
+
+### 2. Trang chủ & Rèn luyện Kỷ luật (`lib/views/dashboard/`)
+- **Chuỗi kỷ luật (`widgets/streak_card.dart`):** Ngọn lửa Streak đổi trạng thái theo chuỗi ngày học (`0` ngày xám, `1–2` ngày vàng cam, `3–6` ngày cam ấm, `>= 7` ngày đỏ rực) và kỷ lục chuỗi dài nhất.
+- **Mục tiêu ngày (`widgets/daily_goal_progress_ring.dart`):** Vòng tròn tiến độ `TweenAnimationBuilder`, cho phép chạm để chỉnh sửa mục tiêu số phút học hằng ngày (`dailyGoalMinutes`).
+- **Bản đồ nhiệt & Lịch tuần (`widgets/monthly_heatmap_grid.dart`, `widgets/date_selector_strip.dart`):** Heatmap 30 ngày theo 5 mức độ và dải chọn 7 ngày gần nhất, đồng bộ thời gian thực qua `DisciplineProvider`.
+
+### 3. Đồng hồ Focus Pomodoro (`lib/views/pomodoro/`)
+- **Đếm ngược hoạt họa (`widgets/circular_timer_widget.dart`, `widgets/timer_controls.dart`):** Chế độ Tập trung / Nghỉ ngắn / Nghỉ dài với nút Bắt đầu, Tạm dừng, Đặt lại, Bỏ qua.
+- **Tùy chỉnh & Khóa xao nhãng (`widgets/pomodoro_settings_sheet.dart`, `widgets/distraction_lock_view.dart`):** Tùy chỉnh thời lượng, bật/tắt âm báo `assets/audio/pomodoro_bell.wav`, giữ sáng màn hình (`wakelock_plus`) kèm trích dẫn động lực.
+- **Lưu trữ phiên học (`services/pomodoro_database_helper.dart`, `providers/pomodoro_provider.dart`):** Tự động lưu phiên vào SQLite và cộng phút học vào `DisciplineProvider`.
+
+### 4. Luyện phát âm AI (`lib/views/pronunciation/`)
+- **Phát âm & Thu âm (`pronunciation_screen.dart`, `services/pronunciation_service.dart`, `services/audio_services.dart`):** Phát âm mẫu bằng `flutter_tts`, thu âm qua `record`.
+- **2 chế độ đánh giá:** Gửi file âm thanh lên Backend `/api/speech/evaluate` (Faster-Whisper + CMUDict/IPA) hoặc dùng On-Device STT (`speech_to_text`), tô màu từng từ chuẩn / gần đúng / sai.
+
+### 5. Môn học, Flashcards 3D, Tài liệu & Quiz AI (`lib/views/flashcards/`)
+- **Danh sách môn học (`flashcards_screen.dart`):** Chạm vào khu vực môn học để mở trang chính môn học; mỗi thẻ môn học hiển thị 3 nút ngang hàng (`Tài liệu`, `Ôn tập`, `Làm Quiz`) và menu đổi tên / xóa môn học.
+- **Trang chính môn học (`flashcard_deck_screen.dart` — 3 tab):**
+  1. **`Thẻ`:** Thêm, sửa, xóa Flashcard 2 mặt (`front`, `back`, `ipa`, `example`).
+  2. **`Tài liệu & AI` (`ai_flashcards_screen.dart` — `SubjectDocumentsAiView`):** Lưu trữ tài liệu `.txt`, `.md`, `.pdf`, `.docx` và ghi chú văn bản vào kho môn học; dùng văn bản và/hoặc tài liệu để gọi `/api/ai/generate-flashcards` sinh đồng thời Tóm tắt, Flashcards & Quiz, tự động đẩy câu hỏi Quiz sang tab `Quiz`.
+  3. **`Quiz` (`flashcard_quiz_screen.dart` — `FlashcardQuizView`):** Làm trắc nghiệm 4 lựa chọn từ thẻ nhớ của môn học hoặc từ bộ câu hỏi AI mới sinh.
+- **Ôn tập SM-2 (`flashcard_review_screen.dart`, `services/sm2_service.dart`):** Thẻ lật 3D 2 mặt với 3 mức đánh giá (`Khó`, `Vừa`, `Dễ`).
+
+### 6. Lưu trữ SQLite v7 & Đồng bộ Supabase (`lib/database/`, `lib/services/`)
+- `database/database_helper.dart`: SQLite v7 quản lý 5 bảng (`subjects`, `flashcards`, `pomodoro_sessions`, `daily_habits`, `subject_documents`), cô lập tệp DB theo từng user (`studymate_user_<userId>.db`), tài khoản mới khởi tạo sạch không có dữ liệu mẫu giả.
+- `services/supabase_sync_service.dart`: Đồng bộ 2 chiều lên 5 bảng Supabase PostgreSQL (RLS) và backup/khôi phục tệp tài liệu trên private bucket `study-materials`.
+
+---
+
+## 2. Cấu Trúc Thư Mục `lib/`
+
+```text
+lib/
+├── main.dart
+├── config/          # supabase_config.dart
+├── database/        # database_helper.dart (SQLite v7)
+├── providers/       # auth_provider, discipline_provider, pomodoro_provider, theme_provider
+├── services/        # api_service, audio_services, flashcard_repository, pomodoro_alarm_player,
+│                    # pomodoro_database_helper, pronunciation_service, sm2_service, supabase_sync_service
+├── theme/           # app_theme.dart
+└── views/
+    ├── auth/        # splash, onboarding, login, register, home_preview, theme_toggle_button
+    ├── dashboard/   # dashboard_screen + widgets/ (streak_card, daily_goal_progress_ring, monthly_heatmap_grid, date_selector_strip)
+    ├── flashcards/  # flashcards_screen, flashcard_deck_screen, flashcard_review_screen, flashcard_quiz_screen, ai_flashcards_screen
+    ├── pomodoro/    # pomodoro_screen + widgets/
+    └── pronunciation/ # pronunciation_screen
+```
+
+---
+
+## 3. Hướng Dẫn Chạy & Kiểm Thử
 
 ```bash
-# 1. Di chuyển vào thư mục dự án
 cd nhom19-65ktpm/src/mobile
-
-# 2. Cài đặt các gói thư viện
 flutter pub get
 
-# 3. Chạy ứng dụng trên máy ảo hoặc thiết bị
-flutter run
+# Chạy trên Android Emulator (Backend local qua 10.0.2.2)
+flutter run \
+  --dart-define=SUPABASE_URL=https://<your-project>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<your-supabase-anon-key> \
+  --dart-define=STUDYMATE_API_BASE_URL=http://10.0.2.2:8000
 
-# 4. Chạy trên trình duyệt Web (nhẹ và nhanh nhất)
+# Chạy trên Chrome / Desktop
 flutter run -d chrome
 
-# 5. Chạy bộ kiểm thử tự động
+# Kiểm tra phân tích tĩnh và toàn bộ 65 test
+flutter analyze
 flutter test
 
-# 6. Đóng gói bản Release APK (trỏ tới Backend Cloud HTTPS + Supabase)
+# Đóng gói Release APK
 flutter build apk --release \
-  --dart-define=STUDYMATE_API_BASE_URL=https://studymate-ai-backend.onrender.com \
-  --dart-define=SUPABASE_URL=https://your-project.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=your-supabase-anon-key
+  --dart-define=STUDYMATE_API_BASE_URL=https://<your-backend-host> \
+  --dart-define=SUPABASE_URL=https://<your-project>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<your-supabase-anon-key>
 ```
+
+### Danh sách bộ kiểm thử (`test/`)
+- `api_and_audio_test.dart`
+- `auth_validation_test.dart`
+- `discipline_dashboard_test.dart`
+- `flashcards_test.dart`
+- `pomodoro_timer_test.dart`
+- `pronunciation_screen_test.dart`
+- `sm2_service_test.dart`
+- `supabase_sync_test.dart`

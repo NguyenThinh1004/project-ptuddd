@@ -8,6 +8,29 @@ import '../../../providers/discipline_provider.dart';
 class DailyGoalProgressRing extends StatelessWidget {
   const DailyGoalProgressRing({super.key});
 
+  Future<void> _showEditGoalDialog(
+    BuildContext context,
+    DisciplineProvider discipline,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final updatedMinutes = await showDialog<int>(
+      context: context,
+      builder: (_) => _EditDailyGoalDialog(
+        initialMinutes: discipline.dailyGoalMinutes,
+      ),
+    );
+    if (updatedMinutes == null) return;
+    discipline.setDailyGoalMinutes(updatedMinutes);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Đã cập nhật mục tiêu học mỗi ngày: $updatedMinutes phút',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -81,26 +104,45 @@ class DailyGoalProgressRing extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isCompleted
-                      ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                      : const Color(0xFF4F46E5).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isCompleted ? 'Hoàn thành 🎉' : '$todayMinutes / $goalMinutes phút',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _showEditGoalDialog(context, discipline),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
                     color: isCompleted
-                        ? const Color(0xFF10B981)
-                        : (isDark
-                            ? const Color(0xFF818CF8)
-                            : const Color(0xFF4F46E5)),
+                        ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                        : const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    isCompleted
+                        ? 'Hoàn thành 🎉'
+                        : '$todayMinutes / $goalMinutes phút',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: isCompleted
+                          ? const Color(0xFF10B981)
+                          : (isDark
+                              ? const Color(0xFF818CF8)
+                              : const Color(0xFF4F46E5)),
+                    ),
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Đổi mục tiêu học mỗi ngày',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.edit_rounded,
+                  size: 18,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+                onPressed: () => _showEditGoalDialog(context, discipline),
               ),
             ],
           ),
@@ -246,6 +288,114 @@ class DailyGoalProgressRing extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditDailyGoalDialog extends StatefulWidget {
+  const _EditDailyGoalDialog({required this.initialMinutes});
+
+  final int initialMinutes;
+
+  @override
+  State<_EditDailyGoalDialog> createState() => _EditDailyGoalDialogState();
+}
+
+class _EditDailyGoalDialogState extends State<_EditDailyGoalDialog> {
+  static const List<int> _presets = [15, 30, 45, 60, 90, 120];
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+  late int _selectedMinutes;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMinutes = widget.initialMinutes;
+    _controller = TextEditingController(text: '${widget.initialMinutes}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mục tiêu học mỗi ngày'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Chọn nhanh hoặc nhập số phút mục tiêu mỗi ngày:',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _presets.map((preset) {
+                  return ChoiceChip(
+                    label: Text('$preset phút'),
+                    selected: _selectedMinutes == preset,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedMinutes = preset;
+                        _controller.text = '$preset';
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _controller,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Số phút mỗi ngày',
+                  suffixText: 'phút',
+                  prefixIcon: Icon(Icons.timer_outlined),
+                ),
+                onChanged: (value) {
+                  final parsed = int.tryParse(value.trim());
+                  if (parsed != null) {
+                    setState(() {
+                      _selectedMinutes = parsed;
+                    });
+                  }
+                },
+                validator: (value) {
+                  final parsed = int.tryParse(value?.trim() ?? '');
+                  if (parsed == null || parsed < 5 || parsed > 600) {
+                    return 'Nhập số phút từ 5 đến 600';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
+            final parsed = int.parse(_controller.text.trim());
+            Navigator.of(context).pop(parsed);
+          },
+          child: const Text('Lưu mục tiêu'),
+        ),
+      ],
     );
   }
 }
