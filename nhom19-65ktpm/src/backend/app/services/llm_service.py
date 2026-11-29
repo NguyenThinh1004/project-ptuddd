@@ -3,6 +3,7 @@ from functools import lru_cache
 import json
 import logging
 import re
+import time
 from typing import Any
 
 from google import genai
@@ -532,19 +533,28 @@ class GeminiStudyService:
     DEFAULT_MODEL = "gemini-3.8-flash"
     FALLBACK_MODELS: tuple[str, ...] = (
         "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
         "gemini-3.5-flash",
-        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
     )
+    RETRY_DELAY_SECONDS: float = 1.0
 
     def __init__(
         self,
         api_key: str,
         model_name: str = DEFAULT_MODEL,
         allow_local_fallback: bool = False,
+        retry_delay_seconds: float = RETRY_DELAY_SECONDS,
     ) -> None:
         self.api_key = api_key.strip()
         self.model_name = model_name
         self.allow_local_fallback = allow_local_fallback
+        self.retry_delay_seconds = retry_delay_seconds
+        self._last_used_model: str | None = None
         self._client: genai.Client | None = None
 
     def _get_client(self) -> genai.Client:
@@ -573,7 +583,43 @@ class GeminiStudyService:
             "NOT_FOUND" in message
             or "404" in message
             or "no longer available" in message
+            or "is not found" in message.lower()
         )
+
+    @staticmethod
+    def _is_transient_unavailable_error(exc: Exception) -> bool:
+        lower = str(exc).lower()
+        return any(
+            token in lower
+            for token in (
+                "503",
+                "unavailable",
+                "high demand",
+                "overloaded",
+                "429",
+                "resource_exhausted",
+                "rate limit",
+                "504",
+                "deadline_exceeded",
+            )
+        )
+
+    def _record_success(self, candidate: str, missing_models: set[str]) -> None:
+        self._last_used_model = candidate
+        if candidate != self.model_name:
+            if self.model_name in missing_models:
+                logger.warning(
+                    "Switched Gemini model from %s to active model %s.",
+                    self.model_name,
+                    candidate,
+                )
+                self.model_name = candidate
+            else:
+                logger.warning(
+                    "Temporarily failed over from %s to Gemini model %s for this request.",
+                    self.model_name,
+                    candidate,
+                )
 
     def _call_gemini(self, prompt: str) -> str:
         candidates = [self.model_name]
@@ -582,27 +628,47 @@ class GeminiStudyService:
                 candidates.append(fallback)
 
         last_exc: Exception | None = None
-        for idx, candidate in enumerate(candidates):
+        missing_models: set[str] = set()
+        transient_models: list[str] = []
+
+        for candidate in candidates:
             try:
                 result = self._generate_with_model(prompt, candidate)
-                if candidate != self.model_name:
-                    logger.warning(
-                        "Switched Gemini model from %s to active model %s.",
-                        self.model_name,
-                        candidate,
-                    )
-                    self.model_name = candidate
+                self._record_success(candidate, missing_models)
                 return result
             except Exception as exc:
                 last_exc = exc
-                if idx < len(candidates) - 1 and self._is_model_not_found_error(exc):
+                if self._is_model_not_found_error(exc):
+                    missing_models.add(candidate)
                     logger.warning(
                         "Gemini model %s returned 404/NOT_FOUND (%s); trying next model.",
                         candidate,
                         exc,
                     )
                     continue
+                if self._is_transient_unavailable_error(exc):
+                    transient_models.append(candidate)
+                    logger.warning(
+                        "Gemini model %s is temporarily unavailable (%s); trying next model.",
+                        candidate,
+                        exc,
+                    )
+                    continue
                 raise
+
+        if transient_models:
+            if self.retry_delay_seconds > 0:
+                time.sleep(self.retry_delay_seconds)
+            for candidate in transient_models[:3]:
+                try:
+                    result = self._generate_with_model(prompt, candidate)
+                    self._record_success(candidate, missing_models)
+                    return result
+                except Exception as exc:
+                    last_exc = exc
+                    if self._is_transient_unavailable_error(exc) or self._is_model_not_found_error(exc):
+                        continue
+                    raise
 
         assert last_exc is not None
         raise last_exc
@@ -637,10 +703,15 @@ class GeminiStudyService:
             language=language,
         )
 
+        self._last_used_model = None
         try:
             raw_output = self._call_gemini(prompt)
         except Exception as exc:
             logger.exception("Gemini API call failed: %s", exc)
+            if self._is_transient_unavailable_error(exc):
+                raise LLMGenerationError(
+                    "Máy chủ Google Gemini đang quá tải tạm thời (503/429) trên cả model chính và các model dự phòng. Vui lòng thử lại sau ít giây."
+                ) from exc
             raise LLMGenerationError(f"Lỗi khi gọi Google Gemini API: {exc}") from exc
 
         parsed = parse_llm_study_payload(raw_output)
@@ -669,7 +740,7 @@ class GeminiStudyService:
             quiz=parsed.quiz[:num_quiz],
             source_char_count=len(lesson_text),
             used_fallback_parser=parsed.used_fallback_parser,
-            model=self.model_name,
+            model=self._last_used_model or self.model_name,
         )
 
 

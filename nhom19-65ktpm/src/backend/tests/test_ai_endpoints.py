@@ -6,7 +6,11 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services.auth_service import AuthService, get_auth_service
-from app.services.llm_service import GeminiStudyService, get_llm_service
+from app.services.llm_service import (
+    GeminiStudyService,
+    LLMGenerationError,
+    get_llm_service,
+)
 
 
 class _StubGeminiStudyService(GeminiStudyService):
@@ -232,3 +236,69 @@ def test_gemini_service_falls_back_when_configured_model_returns_404():
     assert service.attempted_models == ["gemini-2.5-flash", "gemini-3.8-flash"]
     assert result.model == "gemini-3.8-flash"
     assert service.model_name == "gemini-3.8-flash"
+
+
+def test_gemini_service_falls_back_when_primary_model_returns_503_unavailable():
+    class _Transient503Service(GeminiStudyService):
+        def __init__(self) -> None:
+            super().__init__(
+                api_key="fake-key",
+                model_name="gemini-3.8-flash",
+                allow_local_fallback=False,
+                retry_delay_seconds=0.0,
+            )
+            self.attempted_models: list[str] = []
+
+        def _generate_with_model(self, prompt: str, model_name: str) -> str:
+            self.attempted_models.append(model_name)
+            if model_name == "gemini-3.8-flash":
+                raise RuntimeError(
+                    "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand.', 'status': 'UNAVAILABLE'}}"
+                )
+            return json.dumps(
+                {
+                    "summary": "Fallback on 503 succeeded.",
+                    "key_points": ["Switched to healthy fallback model"],
+                    "flashcards": [{"front": "Resilience", "back": "khả năng phục hồi", "ipa": None}],
+                    "quiz": [
+                        {
+                            "question": "Which fallback model answered?",
+                            "options": ["gemini-3.7-flash", "none", "error", "timeout"],
+                            "correct_option": "A",
+                            "correct_index": 0,
+                            "explanation": "Fallback worked after 503.",
+                        }
+                    ],
+                }
+            )
+
+    service = _Transient503Service()
+    result = service.generate_study_kit(
+        lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
+    )
+    assert service.attempted_models == ["gemini-3.8-flash", "gemini-3.7-flash"]
+    assert result.model == "gemini-3.7-flash"
+    assert service.model_name == "gemini-3.8-flash"
+
+
+def test_gemini_service_retries_once_and_formats_error_when_all_models_503():
+    class _All503Service(GeminiStudyService):
+        def __init__(self) -> None:
+            super().__init__(
+                api_key="fake-key",
+                model_name="gemini-3.8-flash",
+                allow_local_fallback=False,
+                retry_delay_seconds=0.0,
+            )
+            self.attempted_models: list[str] = []
+
+        def _generate_with_model(self, prompt: str, model_name: str) -> str:
+            self.attempted_models.append(model_name)
+            raise RuntimeError("503 UNAVAILABLE: overloaded")
+
+    service = _All503Service()
+    with pytest.raises(LLMGenerationError, match="quá tải tạm thời"):
+        service.generate_study_kit(
+            lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
+        )
+    assert len(service.attempted_models) == len(GeminiStudyService.FALLBACK_MODELS) + 3
