@@ -72,7 +72,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '$userEmail • Nhóm 19 - 65KTPM',
+                    userEmail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -97,8 +97,6 @@ class DashboardScreen extends StatelessWidget {
                   const Icon(Icons.timer_rounded, color: Color(0xFFEA580C)),
               title: const Text('Đồng Hồ Focus Pomodoro ⏱️',
                   style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('25p tập trung + 5p nghỉ & Khóa xao nhãng',
-                  style: TextStyle(fontSize: 11)),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).pushNamed('/pomodoro');
@@ -110,10 +108,6 @@ class DashboardScreen extends StatelessWidget {
               title: const Text(
                 'Luyện phát âm AI',
                 style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text(
-                'Ghi âm, xem IPA và chấm điểm từng từ',
-                style: TextStyle(fontSize: 11),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -128,10 +122,6 @@ class DashboardScreen extends StatelessWidget {
               title: const Text(
                 'Flashcard 3D & Quiz',
                 style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text(
-                'Quản lý thẻ, ôn tập SM-2 và làm quiz',
-                style: TextStyle(fontSize: 11),
               ),
               onTap: () {
                 Navigator.of(context).pop();
