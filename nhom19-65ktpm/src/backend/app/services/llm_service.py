@@ -529,10 +529,17 @@ def _local_heuristic_study_kit(lesson_text: str, num_flashcards: int, num_quiz: 
 class GeminiStudyService:
     """Google Gemini LLM service for lesson summarization and Flashcard/Quiz generation."""
 
+    DEFAULT_MODEL = "gemini-3.8-flash"
+    FALLBACK_MODELS: tuple[str, ...] = (
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+    )
+
     def __init__(
         self,
         api_key: str,
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = DEFAULT_MODEL,
         allow_local_fallback: bool = False,
     ) -> None:
         self.api_key = api_key.strip()
@@ -545,10 +552,10 @@ class GeminiStudyService:
             self._client = genai.Client(api_key=self.api_key)
         return self._client
 
-    def _call_gemini(self, prompt: str) -> str:
+    def _generate_with_model(self, prompt: str, model_name: str) -> str:
         client = self._get_client()
         response = client.models.generate_content(
-            model=self.model_name,
+            model=model_name,
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
@@ -558,6 +565,47 @@ class GeminiStudyService:
             ),
         )
         return (response.text or "").strip()
+
+    @staticmethod
+    def _is_model_not_found_error(exc: Exception) -> bool:
+        message = str(exc)
+        return (
+            "NOT_FOUND" in message
+            or "404" in message
+            or "no longer available" in message
+        )
+
+    def _call_gemini(self, prompt: str) -> str:
+        candidates = [self.model_name]
+        for fallback in self.FALLBACK_MODELS:
+            if fallback not in candidates:
+                candidates.append(fallback)
+
+        last_exc: Exception | None = None
+        for idx, candidate in enumerate(candidates):
+            try:
+                result = self._generate_with_model(prompt, candidate)
+                if candidate != self.model_name:
+                    logger.warning(
+                        "Switched Gemini model from %s to active model %s.",
+                        self.model_name,
+                        candidate,
+                    )
+                    self.model_name = candidate
+                return result
+            except Exception as exc:
+                last_exc = exc
+                if idx < len(candidates) - 1 and self._is_model_not_found_error(exc):
+                    logger.warning(
+                        "Gemini model %s returned 404/NOT_FOUND (%s); trying next model.",
+                        candidate,
+                        exc,
+                    )
+                    continue
+                raise
+
+        assert last_exc is not None
+        raise last_exc
 
     def generate_study_kit(
         self,

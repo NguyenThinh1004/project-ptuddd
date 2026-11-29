@@ -152,7 +152,7 @@ class AiStudyKitResult {
           .toList(growable: false),
       sourceCharCount: (json['source_char_count'] as num?)?.toInt() ?? 0,
       usedFallbackParser: json['used_fallback_parser'] as bool? ?? false,
-      model: json['model']?.toString() ?? 'gemini-2.5-flash',
+      model: json['model']?.toString() ?? 'gemini-3.8-flash',
     );
   }
 }

@@ -11,7 +11,7 @@ from app.services.llm_service import GeminiStudyService, get_llm_service
 
 class _StubGeminiStudyService(GeminiStudyService):
     def __init__(self, responses: list[str], api_key: str = "fake-key") -> None:
-        super().__init__(api_key=api_key, model_name="gemini-2.5-flash", allow_local_fallback=False)
+        super().__init__(api_key=api_key, model_name="gemini-3.8-flash", allow_local_fallback=False)
         self._responses = list(responses)
         self.calls: list[str] = []
 
@@ -192,3 +192,43 @@ def test_gemini_response_schema_converts_cleanly():
     schema = genai_transformers.t_schema(None, _GeminiPayloadSchema)
     assert schema is not None
     assert set(schema.properties.keys()) == {"summary", "key_points", "flashcards", "quiz"}
+
+
+def test_gemini_service_falls_back_when_configured_model_returns_404():
+    class _FallbackModelService(GeminiStudyService):
+        def __init__(self) -> None:
+            super().__init__(
+                api_key="fake-key",
+                model_name="gemini-2.5-flash",
+                allow_local_fallback=False,
+            )
+            self.attempted_models: list[str] = []
+
+        def _generate_with_model(self, prompt: str, model_name: str) -> str:
+            self.attempted_models.append(model_name)
+            if model_name == "gemini-2.5-flash":
+                raise RuntimeError("404 NOT_FOUND: models/gemini-2.5-flash is no longer available")
+            return json.dumps(
+                {
+                    "summary": "Fallback model succeeded.",
+                    "key_points": ["Uses active Gemini 3.8 Flash model"],
+                    "flashcards": [{"front": "Model", "back": "gemini-3.8-flash", "ipa": None}],
+                    "quiz": [
+                        {
+                            "question": "Which model succeeded?",
+                            "options": ["gemini-3.8-flash", "old-1", "old-2", "old-3"],
+                            "correct_option": "A",
+                            "correct_index": 0,
+                            "explanation": "Fallback automatically used gemini-3.8-flash.",
+                        }
+                    ],
+                }
+            )
+
+    service = _FallbackModelService()
+    result = service.generate_study_kit(
+        lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
+    )
+    assert service.attempted_models == ["gemini-2.5-flash", "gemini-3.8-flash"]
+    assert result.model == "gemini-3.8-flash"
+    assert service.model_name == "gemini-3.8-flash"
