@@ -98,6 +98,24 @@ void main() {
       final now = DateTime.now();
       expect(provider.selectedDate.day, now.day);
     });
+
+    test('setDailyGoalMinutes updates daily goal and unlocks streak when met',
+        () {
+      final provider = DisciplineProvider();
+      provider.completeStudySession(minutes: 20);
+      expect(provider.dailyGoalMinutes, 30);
+      expect(provider.isTodayGoalCompleted, isFalse);
+      expect(provider.currentStreak, 0);
+
+      provider.setDailyGoalMinutes(45);
+      expect(provider.dailyGoalMinutes, 45);
+      expect(provider.remainingMinutesToday, 25);
+
+      provider.setDailyGoalMinutes(20);
+      expect(provider.dailyGoalMinutes, 20);
+      expect(provider.isTodayGoalCompleted, isTrue);
+      expect(provider.currentStreak, 1);
+    });
   });
 
   group('Discipline Dashboard Widget Tests & Responsiveness', () {
@@ -216,6 +234,18 @@ void main() {
       expect(find.text('%'), findsOneWidget);
       expect(find.text('25 / 30 phút'), findsWidgets);
       expect(find.text('Mục tiêu học hôm nay'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.edit_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mục tiêu học mỗi ngày'), findsOneWidget);
+      await tester.tap(find.text('45 phút'));
+      await tester.pump();
+      await tester.tap(find.text('Lưu mục tiêu'));
+      await tester.pumpAndSettle();
+
+      expect(discipline.dailyGoalMinutes, 45);
+      expect(find.text('25 / 45 phút'), findsWidgets);
     });
 
     testWidgets(
