@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/flashcard_repository.dart';
+import 'ai_flashcards_screen.dart';
 import 'flashcard_deck_screen.dart';
 import 'flashcard_quiz_screen.dart';
 import 'flashcard_review_screen.dart';
@@ -157,6 +158,21 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          IconButton(
+            tooltip: 'AI Tạo Flashcard & Quiz',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AiFlashcardsScreen(
+                    categories: _categories,
+                    repository: _repository,
+                  ),
+                ),
+              );
+              if (mounted) await _loadCategories();
+            },
+            icon: const Icon(Icons.auto_awesome_rounded),
+          ),
           IconButton(
             tooltip: 'Tạo môn học',
             onPressed: () => _showCategoryDialog(),

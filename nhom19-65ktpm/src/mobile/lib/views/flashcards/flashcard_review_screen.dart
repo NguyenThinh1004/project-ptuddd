@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../services/audio_services.dart';
 import '../../services/flashcard_repository.dart';
 import '../../services/sm2_service.dart';
 
@@ -10,10 +11,12 @@ class FlashcardReviewScreen extends StatefulWidget {
     super.key,
     required this.category,
     required this.repository,
+    this.ttsService,
   });
 
   final FlashcardCategory category;
   final FlashcardRepository repository;
+  final EnglishTtsService? ttsService;
 
   @override
   State<FlashcardReviewScreen> createState() => _FlashcardReviewScreenState();
@@ -22,6 +25,7 @@ class FlashcardReviewScreen extends StatefulWidget {
 class _FlashcardReviewScreenState extends State<FlashcardReviewScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _flipController;
+  late final EnglishTtsService _ttsService;
   List<StudyFlashcard> _cards = const [];
   int _currentIndex = 0;
   Object? _loadError;
@@ -31,6 +35,7 @@ class _FlashcardReviewScreenState extends State<FlashcardReviewScreen>
   @override
   void initState() {
     super.initState();
+    _ttsService = widget.ttsService ?? FlutterEnglishTtsService();
     _flipController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
@@ -40,6 +45,7 @@ class _FlashcardReviewScreenState extends State<FlashcardReviewScreen>
 
   @override
   void dispose() {
+    _ttsService.stop();
     _flipController.dispose();
     super.dispose();
   }
@@ -453,6 +459,12 @@ class _FlashcardReviewScreenState extends State<FlashcardReviewScreen>
             ),
           ),
           const SizedBox(height: 16),
+          IconButton.filledTonal(
+            tooltip: 'Nghe phát âm',
+            onPressed: () => _ttsService.speak(content),
+            icon: const Icon(Icons.volume_up_rounded),
+          ),
+          const SizedBox(height: 8),
           Text(
             footer,
             textAlign: TextAlign.center,
