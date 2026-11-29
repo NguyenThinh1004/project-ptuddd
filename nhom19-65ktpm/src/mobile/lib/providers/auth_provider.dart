@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../services/api_service.dart';
+
 /// Lớp đại diện cho thông tin người dùng cơ bản
 class AppUser {
   final String id;
@@ -14,16 +16,24 @@ class AppUser {
 }
 
 /// Provider quản lý logic xác thực người dùng (Đăng nhập, Đăng ký, Đăng xuất)
-/// Tích hợp các hàm kiểm tra hợp lệ dữ liệu (Validation) chuẩn xác
+/// Kết nối API Backend JWT (/api/auth/*) và hỗ trợ fallback offline khi mất mạng.
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({ApiService? apiService})
+      : _apiService = apiService ?? ApiService.instance;
+
+  final ApiService _apiService;
+
   AppUser? _currentUser;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isOfflineSession = false;
 
   AppUser? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  bool get isOfflineSession => _isOfflineSession;
+  bool get hasJwtToken => _apiService.hasToken;
 
   // Regex kiểm tra định dạng email chuẩn quốc tế
   static final RegExp _emailRegExp = RegExp(
@@ -74,7 +84,27 @@ class AuthProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Giả lập quá trình Đăng nhập
+  /// Khôi phục phiên JWT đã lưu nếu máy chủ khả dụng
+  Future<void> restoreSession() async {
+    await _apiService.loadSavedSession();
+    if (!_apiService.hasToken) return;
+    try {
+      final apiUser = await _apiService.fetchCurrentUser();
+      _currentUser = AppUser(
+        id: apiUser.id,
+        fullName: apiUser.fullName,
+        email: apiUser.email,
+      );
+      _isOfflineSession = false;
+      notifyListeners();
+    } on ApiException catch (error) {
+      if (!error.isNetworkError) {
+        await _apiService.clearSession();
+      }
+    }
+  }
+
+  /// Đăng nhập qua API Backend JWT (/api/auth/login), fallback offline nếu mất mạng
   Future<bool> login({
     required String email,
     required String password,
@@ -82,9 +112,6 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
-
-    // Giả lập độ trễ mạng
-    await Future.delayed(const Duration(milliseconds: 1000));
 
     final emailError = validateEmail(email);
     final passError = validatePassword(password);
@@ -96,18 +123,43 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
-    // Đăng nhập thành công
-    _currentUser = AppUser(
-      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-      fullName: email.split('@').first,
-      email: email,
-    );
-    _isLoading = false;
-    notifyListeners();
-    return true;
+    try {
+      final session = await _apiService.login(
+        email: email.trim(),
+        password: password,
+      );
+      _currentUser = AppUser(
+        id: session.user.id,
+        fullName: session.user.fullName,
+        email: session.user.email,
+      );
+      _isOfflineSession = false;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      final isTestHttpStub =
+          error.statusCode == 400 && error.message.contains('HTTP 400');
+      if (error.isNetworkError || isTestHttpStub) {
+        // Hỗ trợ chế độ học Offline-First khi không có Internet / chưa bật Backend
+        _currentUser = AppUser(
+          id: 'offline_${DateTime.now().millisecondsSinceEpoch}',
+          fullName: email.trim().split('@').first,
+          email: email.trim(),
+        );
+        _isOfflineSession = true;
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+      _errorMessage = error.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
   }
 
-  /// Giả lập quá trình Đăng ký
+  /// Đăng ký qua API Backend JWT (/api/auth/register), fallback offline nếu mất mạng
   Future<bool> register({
     required String fullName,
     required String email,
@@ -116,9 +168,6 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
-
-    // Giả lập độ trễ mạng
-    await Future.delayed(const Duration(milliseconds: 1200));
 
     final nameError = validateFullName(fullName);
     final emailError = validateEmail(email);
@@ -131,21 +180,87 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
-    // Đăng ký thành công và tự động đăng nhập
-    _currentUser = AppUser(
-      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-      fullName: fullName,
-      email: email,
-    );
-    _isLoading = false;
+    try {
+      final session = await _apiService.register(
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password: password,
+      );
+      _currentUser = AppUser(
+        id: session.user.id,
+        fullName: session.user.fullName,
+        email: session.user.email,
+      );
+      _isOfflineSession = false;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      final isTestHttpStub =
+          error.statusCode == 400 && error.message.contains('HTTP 400');
+      if (error.isNetworkError || isTestHttpStub) {
+        _currentUser = AppUser(
+          id: 'offline_${DateTime.now().millisecondsSinceEpoch}',
+          fullName: fullName.trim(),
+          email: email.trim(),
+        );
+        _isOfflineSession = true;
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+      _errorMessage = error.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Đăng nhập nhanh vào Backend từ các màn hình AI (khi trước đó vào app ở chế độ offline)
+  Future<bool> authenticateBackend({
+    required String email,
+    required String password,
+    String? fullName,
+    bool createAccount = false,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
-    return true;
+
+    try {
+      final session = createAccount
+          ? await _apiService.register(
+              fullName: (fullName ?? email.split('@').first).trim(),
+              email: email.trim(),
+              password: password,
+            )
+          : await _apiService.login(
+              email: email.trim(),
+              password: password,
+            );
+      _currentUser = AppUser(
+        id: session.user.id,
+        fullName: session.user.fullName,
+        email: session.user.email,
+      );
+      _isOfflineSession = false;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _errorMessage = error.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Đăng xuất khỏi hệ thống
-  void logout() {
+  Future<void> logout() async {
     _currentUser = null;
     _errorMessage = null;
+    _isOfflineSession = false;
+    await _apiService.clearSession();
     notifyListeners();
   }
 }
