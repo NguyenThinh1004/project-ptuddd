@@ -372,6 +372,7 @@ class ApiService {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/ai/generate-flashcards',
         data: FormData.fromMap(map),
+        options: Options(receiveTimeout: const Duration(seconds: 120)),
       );
       return AiStudyKitResult.fromJson(_requireMap(response.data));
     } on DioException catch (error) {
@@ -391,10 +392,14 @@ class ApiService {
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
+        return ApiException(
+          'Không thể kết nối tới máy chủ ($baseUrl) — quá thời gian chờ. Hãy kiểm tra Backend đang chạy và đúng địa chỉ.',
+          isNetworkError: true,
+        );
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:
         return const ApiException(
-          'Kết nối tới máy chủ bị quá thời gian chờ. Vui lòng kiểm tra mạng và thử lại.',
+          'Máy chủ AI xử lý quá lâu (quá thời gian phản hồi). Vui lòng thử lại sau ít giây.',
           isNetworkError: true,
         );
       case DioExceptionType.connectionError:

@@ -295,7 +295,7 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: FilledButton.icon(
+                    child: FilledButton.tonalIcon(
                       onPressed: category.cardCount < 4
                           ? null
                           : () => _openQuiz(category),

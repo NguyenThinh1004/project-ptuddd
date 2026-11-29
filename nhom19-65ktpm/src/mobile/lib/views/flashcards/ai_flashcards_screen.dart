@@ -151,6 +151,7 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
   bool _isSavingCards = false;
   bool _isAuthRegisterMode = false;
   String? _errorMessage;
+  bool _lastErrorIsNetwork = false;
   AiStudyKitResult? _studyKit;
   List<SubjectDocument> _documents = const [];
 
@@ -549,6 +550,7 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
     setState(() {
       _isGenerating = true;
       _errorMessage = null;
+      _lastErrorIsNetwork = false;
     });
 
     try {
@@ -586,9 +588,13 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
         });
       }
     } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _apiService.clearSession();
+      }
       if (mounted) {
         setState(() {
           _errorMessage = error.message;
+          _lastErrorIsNetwork = error.isNetworkError;
           _isGenerating = false;
         });
       }
@@ -596,6 +602,7 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
       if (mounted) {
         setState(() {
           _errorMessage = 'Không thể tạo bộ thẻ AI: $error';
+          _lastErrorIsNetwork = false;
           _isGenerating = false;
         });
       }
@@ -671,18 +678,42 @@ class _SubjectDocumentsAiViewState extends State<SubjectDocumentsAiView> {
               color: theme.colorScheme.errorContainer,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.wifi_off_rounded, color: theme.colorScheme.error),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _errorMessage!,
-                    style: TextStyle(
-                      color: theme.colorScheme.onErrorContainer,
+                Row(
+                  children: [
+                    Icon(Icons.wifi_off_rounded, color: theme.colorScheme.error),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
+                if (_lastErrorIsNetwork) ...[
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: () async {
+                      if (await showBackendServerConfigDialog(
+                            context,
+                            _apiService,
+                          ) &&
+                          mounted) {
+                        setState(() {
+                          _errorMessage = null;
+                          _lastErrorIsNetwork = false;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.dns_outlined, size: 16),
+                    label: Text('Đổi địa chỉ máy chủ (${_apiService.baseUrl})'),
+                  ),
+                ],
               ],
             ),
           ),

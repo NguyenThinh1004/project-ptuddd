@@ -276,9 +276,17 @@ def test_gemini_service_falls_back_when_primary_model_returns_503_unavailable():
     result = service.generate_study_kit(
         lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
     )
-    assert service.attempted_models == ["gemini-3.8-flash", "gemini-3.7-flash"]
-    assert result.model == "gemini-3.7-flash"
+    assert service.attempted_models == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    assert result.model == "gemini-3.5-flash-lite"
     assert service.model_name == "gemini-3.8-flash"
+
+    # Second call immediately skips cooled-down gemini-3.8-flash and uses healthy fallback directly
+    service.attempted_models.clear()
+    second = service.generate_study_kit(
+        lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
+    )
+    assert service.attempted_models == ["gemini-3.5-flash-lite"]
+    assert second.model == "gemini-3.5-flash-lite"
 
 
 def test_gemini_service_retries_once_and_formats_error_when_all_models_503():
@@ -301,4 +309,4 @@ def test_gemini_service_retries_once_and_formats_error_when_all_models_503():
         service.generate_study_kit(
             lesson_text="Spaced repetition improves long-term memory retention across study intervals.",
         )
-    assert len(service.attempted_models) == len(GeminiStudyService.FALLBACK_MODELS) + 3
+    assert len(service.attempted_models) == len(GeminiStudyService.FALLBACK_MODELS) + 2

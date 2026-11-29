@@ -533,15 +533,15 @@ class GeminiStudyService:
     DEFAULT_MODEL = "gemini-3.8-flash"
     FALLBACK_MODELS: tuple[str, ...] = (
         "gemini-3.8-flash",
-        "gemini-3.7-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-2.5-flash",
         "gemini-3.5-flash-lite",
+        "gemini-3.7-flash",
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
         "gemini-3.1-flash-lite",
-        "gemini-2.5-flash-lite",
     )
-    RETRY_DELAY_SECONDS: float = 1.0
+    RETRY_DELAY_SECONDS: float = 0.5
+    PER_REQUEST_TIMEOUT_MS: int = 15_000
+    COOLDOWN_SECONDS: float = 300.0
 
     def __init__(
         self,
@@ -549,17 +549,25 @@ class GeminiStudyService:
         model_name: str = DEFAULT_MODEL,
         allow_local_fallback: bool = False,
         retry_delay_seconds: float = RETRY_DELAY_SECONDS,
+        request_timeout_ms: int = PER_REQUEST_TIMEOUT_MS,
+        cooldown_seconds: float = COOLDOWN_SECONDS,
     ) -> None:
         self.api_key = api_key.strip()
         self.model_name = model_name
         self.allow_local_fallback = allow_local_fallback
         self.retry_delay_seconds = retry_delay_seconds
+        self.request_timeout_ms = request_timeout_ms
+        self.cooldown_seconds = cooldown_seconds
         self._last_used_model: str | None = None
+        self._model_cooldowns: dict[str, float] = {}
         self._client: genai.Client | None = None
 
     def _get_client(self) -> genai.Client:
         if self._client is None:
-            self._client = genai.Client(api_key=self.api_key)
+            self._client = genai.Client(
+                api_key=self.api_key,
+                http_options=types.HttpOptions(timeout=self.request_timeout_ms),
+            )
         return self._client
 
     def _generate_with_model(self, prompt: str, model_name: str) -> str:
@@ -588,6 +596,8 @@ class GeminiStudyService:
 
     @staticmethod
     def _is_transient_unavailable_error(exc: Exception) -> bool:
+        if isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.lower():
+            return True
         lower = str(exc).lower()
         return any(
             token in lower
@@ -601,11 +611,31 @@ class GeminiStudyService:
                 "rate limit",
                 "504",
                 "deadline_exceeded",
+                "timeout",
+                "timed out",
             )
         )
 
+    def _ordered_candidates(self) -> list[str]:
+        base = [self.model_name]
+        for fallback in self.FALLBACK_MODELS:
+            if fallback not in base:
+                base.append(fallback)
+        now = time.monotonic()
+        active = [m for m in base if self._model_cooldowns.get(m, 0.0) <= now]
+        cooled = sorted(
+            (m for m in base if m not in active),
+            key=lambda m: self._model_cooldowns.get(m, 0.0),
+        )
+        return active + cooled
+
+    def _mark_cooldown(self, model_name: str) -> None:
+        if self.cooldown_seconds > 0:
+            self._model_cooldowns[model_name] = time.monotonic() + self.cooldown_seconds
+
     def _record_success(self, candidate: str, missing_models: set[str]) -> None:
         self._last_used_model = candidate
+        self._model_cooldowns.pop(candidate, None)
         if candidate != self.model_name:
             if self.model_name in missing_models:
                 logger.warning(
@@ -622,10 +652,7 @@ class GeminiStudyService:
                 )
 
     def _call_gemini(self, prompt: str) -> str:
-        candidates = [self.model_name]
-        for fallback in self.FALLBACK_MODELS:
-            if fallback not in candidates:
-                candidates.append(fallback)
+        candidates = self._ordered_candidates()
 
         last_exc: Exception | None = None
         missing_models: set[str] = set()
@@ -640,6 +667,7 @@ class GeminiStudyService:
                 last_exc = exc
                 if self._is_model_not_found_error(exc):
                     missing_models.add(candidate)
+                    self._mark_cooldown(candidate)
                     logger.warning(
                         "Gemini model %s returned 404/NOT_FOUND (%s); trying next model.",
                         candidate,
@@ -648,8 +676,9 @@ class GeminiStudyService:
                     continue
                 if self._is_transient_unavailable_error(exc):
                     transient_models.append(candidate)
+                    self._mark_cooldown(candidate)
                     logger.warning(
-                        "Gemini model %s is temporarily unavailable (%s); trying next model.",
+                        "Gemini model %s is temporarily unavailable/slow (%s); trying next model.",
                         candidate,
                         exc,
                     )
@@ -659,7 +688,7 @@ class GeminiStudyService:
         if transient_models:
             if self.retry_delay_seconds > 0:
                 time.sleep(self.retry_delay_seconds)
-            for candidate in transient_models[:3]:
+            for candidate in transient_models[:2]:
                 try:
                     result = self._generate_with_model(prompt, candidate)
                     self._record_success(candidate, missing_models)
