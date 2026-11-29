@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/discipline_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../../services/supabase_sync_service.dart';
 import '../auth/theme_toggle_button.dart';
 import 'widgets/date_selector_strip.dart';
 import 'widgets/daily_goal_progress_ring.dart';
@@ -292,63 +291,6 @@ class DashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.white.withValues(alpha: 0.9),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final summary =
-                                  await SupabaseSyncService.instance.syncAll();
-                              if (summary.synced) {
-                                await discipline.loadFromDatabase();
-                              }
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(summary.message),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    SupabaseSyncService.instance.isCloudReady
-                                        ? Icons.cloud_done_rounded
-                                        : (!auth.isOfflineSession &&
-                                                auth.hasJwtToken)
-                                            ? Icons.verified_user_rounded
-                                            : Icons.offline_bolt_rounded,
-                                    color: Colors.white,
-                                    size: 14,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    SupabaseSyncService.instance.isCloudReady
-                                        ? 'Supabase Cloud · Chạm đồng bộ'
-                                        : (!auth.isOfflineSession &&
-                                                auth.hasJwtToken)
-                                            ? 'JWT Online'
-                                            : 'Offline-First',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                         ],
